@@ -14,6 +14,7 @@ their own sign-in. Nothing personal lives in this repository.
 - `kira-core.js` – the sums and data rules. Used by the page and by the test.
 - `test.js` – checks the sums with hand-checkable examples: `node test.js`.
 - `setup.sql` – the Supabase table and its row rules.
+- `capture.sql` – the tables and function for iPhone auto-capture (run after `setup.sql`).
 - `icon.svg` – the app icon; the PNGs are rendered from it.
 
 ## Storage
@@ -29,6 +30,41 @@ connection dropped.
 
 `SUPABASE_URL` and `SUPABASE_KEY` near the top of the script in `index.html` point at the
 project. Both are meant to be public; the row rules are what protect the data.
+
+## iPhone auto-capture
+
+A Shortcut on the iPhone sends each Apple Pay payment to Kira. Nothing is installed and it costs
+nothing. It covers card payments made with Apple Pay; DuitNow QR, FPX and bank transfers do not
+pass through Wallet, so log those with the Quick Log shortcut below or by hand.
+
+How it fits together: the Shortcut calls the database function `kira_capture` with a secret
+capture key. The payment waits in the table `kira_inbox`. The next time Kira is opened it files
+the payment under Budget and empties the inbox. A new shop goes under Others; change the category
+once in Budget and the next payment at that shop follows it. The key can add a payment and
+nothing else, and making a new key switches the old one off.
+
+Set up once:
+
+1. In the Supabase project, open the SQL editor, paste `capture.sql` and run it.
+2. In Kira, open Your data and press Make a capture key. Three values appear: Address, apikey
+   and Capture key.
+3. On the iPhone, open Shortcuts > Automation > New Automation > Transaction. Tick the cards to
+   watch, choose Run Immediately, then New Blank Automation.
+4. Add the action Get Contents of URL and set:
+   - URL: the Address from Kira
+   - Method: POST
+   - Headers: `apikey` = the apikey from Kira
+   - Request Body: JSON, with four text fields
+     - `p_token` = the Capture key
+     - `p_amount` = Shortcut Input > Amount
+     - `p_merchant` = Shortcut Input > Merchant
+     - `p_card` = Shortcut Input > Card or Pass
+5. Pay with Apple Pay, then open Kira. A message says the payment was added.
+
+Quick Log, for payments Wallet does not see: make a normal shortcut with two Ask for Input
+actions (amount, then shop) and the same Get Contents of URL action, with `p_amount` and
+`p_merchant` set to the two answers and `p_card` typed in, for example `DuitNow`. Put it on
+Back Tap or the Action Button.
 
 ## Testing on your own PC
 

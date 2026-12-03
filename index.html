@@ -51,6 +51,7 @@ label{display:grid;gap:4px;font-size:13px;font-weight:500;color:var(--mut);align
 label.inline{max-width:280px;margin-bottom:14px}
 input,select{font:inherit;color:var(--ink);background:#fff;border:1px solid #B5C3BE;border-radius:7px;padding:8px 10px;width:100%;min-width:0}
 input.sm{width:92px;text-align:right;padding:5px 8px}
+select.cat{width:auto;max-width:100%;padding:5px 8px}
 input[type=checkbox]{width:auto;accent-color:var(--teal);margin-right:8px}
 button{font:inherit;font-weight:600;cursor:pointer;border-radius:7px;border:1px solid var(--teal);background:var(--teal);color:#fff;padding:8px 16px}
 form.box button{grid-column:1/-1;justify-self:start}
@@ -152,6 +153,7 @@ input.sm{width:78px}
 <div class="stats"><div><b id="bIn"></b>came in</div><div><b id="bOut"></b>spent</div><div><b id="bLeft"></b>left over</div></div>
 <h2>Spending by category</h2>
 <ul class="cats" id="bCats"></ul>
+<p class="mut" id="bCards" style="margin-top:12px"></p>
 <div class="forms">
 <form class="box" id="fTx"><h3>Add money in or out</h3>
 <label>Type<select name="kind"><option value="out">Spent</option><option value="in">Received</option></select></label>
@@ -159,6 +161,7 @@ input.sm{width:78px}
 <label>Amount (RM)<input name="amount" type="number" step="0.01" min="0.01" required></label>
 <label>Date<input name="as_of" type="date"></label>
 <label class="wide">Note<input name="note" placeholder="optional"></label>
+<label class="wide">Paid with<input name="card" list="cardList" placeholder="optional, e.g. Maybank Visa"><datalist id="cardList"></datalist></label>
 <button>Add entry</button></form>
 <form class="box" id="fBud"><h3>Set a monthly budget</h3>
 <label class="wide">Category<select name="category"></select></label>
@@ -265,6 +268,15 @@ input.sm{width:78px}
 <h2>Load from a file</h2>
 <p>Replace everything in ($..$) with a downloaded copy, or with the file exported from the PC version.</p>
 <label class="inline">File to load<input type="file" id="upFile" accept=".json,application/json"></label>
+<h2>iPhone auto-capture</h2>
+<p>A Shortcut on your iPhone can send each Apple Pay payment here. It is filed under Budget the next time you open ($..$). The steps are in the README.</p>
+<div id="capBox" hidden>
+<label class="inline">Address<input id="capUrl" readonly></label>
+<label class="inline">apikey<input id="capApi" readonly></label>
+<label class="inline">Capture key<input id="capTok" readonly></label>
+</div>
+<p class="mut" id="capNote"></p>
+<button class="ghost" id="capMake">Make a capture key</button>
 </section>
 
 </main></div><div id="msg" role="alert" hidden></div>
@@ -380,7 +392,12 @@ function rBudget(){
     return `<li><div class="row"><span>${esc(c.category)}</span><span class="${over?'neg':''}">${rm(c.spent)}${c.budget?' of '+rm(c.budget):''}</span></div>
       ${c.budget?`<div class="bar"><i class="${over?'over':''}" style="width:${Math.min(100,c.spent/c.budget*100)}%"></i></div>`:''}</li>`}).join('')
     ||'<li class="mut">Nothing spent this month yet. Add what you spend below, or set a limit for a category.</li>';
-  $('#tTx tbody').innerHTML=b.txns.map(t=>`<tr><td class="mut">${t.as_of.slice(8)}</td><td>${esc(t.category)}<div class="mut">${esc(t.note)}</div></td>
+  $('#bCards').textContent=b.cards.length?'Paid with: '+b.cards.map(c=>`${c.card} ${rm(c.spent,2)}`).join(', ')+'.':'';
+  $('#cardList').innerHTML=[...new Set(DOC.txns.map(t=>t.card).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('');
+  // the category is a picker: changing it also teaches the next captured payment from that shop
+  const cat=t=>S[t.kind=='in'?'income_cats':'expense_cats'].map(c=>`<option${c==t.category?' selected':''}>${esc(c)}</option>`).join('');
+  $('#tTx tbody').innerHTML=b.txns.map(t=>`<tr><td class="mut">${t.as_of.slice(8)}</td><td><select class="cat" data-k="c${t.id}" data-txcat="${t.id}" aria-label="Category for ${esc(t.note||'this entry')}">${cat(t)}</select>
+    <div class="mut">${esc([t.note,t.card].filter(Boolean).join(' · '))}</div></td>
     <td class="r ${t.kind=='in'?'pos':''}">${t.kind=='in'?'+':''}${rm(t.amount,2)}</td>
     <td class="r"><button class="x" data-deltx="${t.id}" aria-label="Delete entry">Delete</button></td></tr>`).join('')
     ||'<tr><td class="mut">No entries this month.</td></tr>';
@@ -473,6 +490,7 @@ document.addEventListener('change',async e=>{const t=e.target,d=t.dataset;
   if(d.plan){await api('POST','/api/plan',{[d.plan]:t.value===''?null:+t.value}).catch(()=>t.blur());load()}
   else if(d.acc){await api('POST','/api/account/'+d.acc,{[d.f]:t.type=='checkbox'?+t.checked:+t.value}).catch(()=>{});load()}
   else if(d.ym){await api('POST','/api/paid',{bill_id:+d.bill,ym:d.ym,paid:t.checked}).catch(()=>{});load()}
+  else if(d.txcat){await api('POST','/api/txn/'+d.txcat,{category:t.value}).catch(()=>{});load()}
   else if(d.billamt){await api('POST','/api/bill/'+d.billamt,{amount:+t.value}).catch(()=>{});load()}
   else if(t.id=='bMonth'&&t.value){month=t.value;load()}
   else if(t.name=='kind')txCats()});
@@ -486,6 +504,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   else if(t.id=='signOut'){await sb?.auth.signOut();location.reload()}
   else if(t.id=='dl'){const a=document.createElement('a');a.download='kira-'+today()+'.json';
     a.href=URL.createObjectURL(new Blob([JSON.stringify(DOC,null,1)],{type:'application/json'}));a.click();URL.revokeObjectURL(a.href)}
+  else if(t.id=='capMake'){if($('#capBox').hidden||confirm('Make a new key? The Shortcut on your iPhone stops working until you paste the new key into it.'))await capKey(true)}
   else if(t.id=='pin'){pinned=pinned?null:Object.fromEntries(S.retire.rows.map(r=>[r.age,r.balance]));render()}});
 form('#fAcc','/api/account');form('#fBal','/api/balance');form('#fTx','/api/txn');form('#fBud','/api/budget');form('#fBill','/api/bill');
 
@@ -499,7 +518,28 @@ $('#fLogin').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target
   if(error)return m.textContent=/invalid/i.test(error.message)?'That email and password do not match. Try again.':error.message;
   e.target.reset();start()};
 // backstop for live sync: coming back to Kira always fetches the latest, in case the connection dropped
-document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&S&&!LOCAL){await fetchDoc().catch(()=>{});load()}});
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&S&&!LOCAL){await fetchDoc().catch(()=>{});load();pull().catch(()=>{})}});
+
+// iPhone auto-capture: the Shortcut's payments wait in the table kira_inbox. File them under Budget, then empty the inbox.
+// Each entry remembers its inbox row, so a row that could not be removed is never counted a second time.
+async function pull(){
+  if(LOCAL)return;
+  const{data}=await sb.from('kira_inbox').select('id,at,amount,merchant,card').order('id').limit(500);
+  if(!data?.length)return;   // nothing waiting, or capture.sql has not been run yet
+  await api('POST','/api/inbox',{rows:data.map(r=>({...r,as_of:new Date(r.at).toLocaleDateString('en-CA')}))});
+  await sb.from('kira_inbox').delete().in('id',data.map(r=>r.id));
+  load();say(`${pl(data.length,'payment')} from your iPhone added to Budget.`)}
+// the capture key is what the Shortcut sends instead of a sign-in; it can add a payment and nothing else
+let UID=null;
+async function capKey(make){
+  if(LOCAL){$('#capNote').textContent='Not available in the test copy.';$('#capMake').hidden=true;return}
+  if(make&&!(await sb.from('kira_token').delete().eq('owner',UID)).error)await sb.from('kira_token').insert({});
+  const{data,error}=await sb.from('kira_token').select('token').maybeSingle();
+  $('#capBox').hidden=!data;
+  $('#capMake').textContent=data?'Make a new key':'Make a capture key';
+  $('#capNote').textContent=error?'Auto-capture is not set up yet. Run capture.sql in your Supabase project first.'
+    :data?'Keep the key private. Whoever holds it can add payments to your Budget, and nothing else.':'';
+  if(data){$('#capUrl').value=SUPABASE_URL+'/rest/v1/rpc/kira_capture';$('#capApi').value=SUPABASE_KEY;$('#capTok').value=data.token}}
 
 // live sync: Supabase tells every open device when this person's row changes, and each one reloads it
 async function live(session){
@@ -516,11 +556,13 @@ async function start(){
     sb=sb||supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
     session=(await sb.auth.getSession()).data.session;
     if(!session)return gate();
+    UID=session.user.id;
     $('#meWho').textContent=`Signed in as ${session.user.email}. Your figures are kept in your own Supabase project, so every device you sign in on sees the same numbers, as soon as they change.`}
   else{$('#meWho').textContent='Test copy on this PC: figures stay in this browser only.';$('#signOut').hidden=true}
   try{await fetchDoc()}catch{return gate('($..$) could not load your data. Check your internet connection, then reload the page.')}
   if(session)live(session).catch(()=>{});   // without live updates Kira still works; it refreshes when you come back to it
   $('#login').hidden=true;await load();
+  capKey().catch(()=>{});pull().catch(()=>{});
   const og=(l,a)=>`<optgroup label="${l}">${opts(a)}</optgroup>`;
   $('#fAcc [name=type]').innerHTML=og('I own',S.asset_types)+og('I owe',S.debt_types);
   $('#fBud [name=category]').innerHTML=opts(S.expense_cats);txCats();

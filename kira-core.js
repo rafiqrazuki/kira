@@ -129,12 +129,35 @@
     doc.balances = doc.balances.filter(b => b.account_id !== id);
   }
 
-  function addTxn(doc, kind, category, amount, asOf, note) {
+  /** card = the card or account it was paid with; src = the phone-capture row it came from. Both optional. */
+  function addTxn(doc, kind, category, amount, asOf, note, card, src) {
     kind = kind === "in" ? "in" : "out";
     const cats = kind === "in" ? INCOME_CATS : EXPENSE_CATS;
     if (!cats.includes(category)) category = cats[cats.length - 1];
     const t = { as_of: iso(asOf), kind, category, amount: num(amount, 0.01), note: clean(note) };
+    if (clean(card)) t.card = clean(card);
+    if (src !== undefined && src !== null) t.src = intId(src);
     doc.txns.push({ id: doc.next++, ...t });
+  }
+
+  function setTxnCat(doc, txnId, category) {
+    const t = doc.txns.find(x => x.id === intId(txnId));
+    if (!t) throw new Error("That entry no longer exists.");
+    if (!(t.kind === "in" ? INCOME_CATS : EXPENSE_CATS).includes(category)) throw new Error("Unknown category.");
+    t.category = category;
+  }
+
+  /** Payments captured on the phone (rows of the kira_inbox table) become spending entries.
+   *  A row already taken in is skipped, so a repeat never counts twice. The category is the one
+   *  last used for that shop, else Others; changing it once teaches the next payment there. */
+  function takeIn(doc, rows) {
+    for (const r of rows || []) {
+      const src = intId(r.id), shop = clean(r.merchant), key = shop.toLowerCase();
+      if (doc.txns.some(t => t.src === src)) continue;
+      const seen = shop && doc.txns.filter(t => t.kind === "out" && t.note.toLowerCase() === key)
+        .sort((a, b) => b.id - a.id)[0];
+      addTxn(doc, "out", seen ? seen.category : "Others", r.amount, r.as_of, shop, r.card, src);
+    }
   }
 
   function deleteTxn(doc, txnId) {
@@ -250,14 +273,20 @@
   function monthSummary(doc, ym) {
     const txns = doc.txns.filter(t => t.as_of.slice(0, 7) === ym)
       .sort((a, b) => cmp(b.as_of, a.as_of) || b.id - a.id)
-      .map(t => ({ id: t.id, as_of: t.as_of, kind: t.kind, category: t.category, amount: t.amount, note: t.note }));
-    const spent = {};
-    for (const t of txns) if (t.kind === "out") spent[t.category] = r2((spent[t.category] || 0) + t.amount);
+      .map(t => ({ id: t.id, as_of: t.as_of, kind: t.kind, category: t.category, amount: t.amount, note: t.note,
+        card: t.card || "" }));
+    const spent = {}, byCard = {};
+    for (const t of txns) {
+      if (t.kind !== "out") continue;
+      spent[t.category] = r2((spent[t.category] || 0) + t.amount);
+      if (t.card) byCard[t.card] = r2((byCard[t.card] || 0) + t.amount);
+    }
     const limits = doc.budgets;
     const cats = [...new Set([...Object.keys(spent), ...Object.keys(limits)])]
       .sort((a, b) => (spent[b] || 0) - (spent[a] || 0) || cmp(a, b))
       .map(c => ({ category: c, spent: spent[c] || 0, budget: limits[c] || 0 }));
     return { month: ym, txns, cats,
+      cards: Object.entries(byCard).sort((a, b) => b[1] - a[1]).map(([card, spent]) => ({ card, spent })),
       income: r2(sum(txns.filter(t => t.kind === "in").map(t => t.amount))),
       spent: r2(sum(Object.values(spent))) };
   }
@@ -425,7 +454,9 @@
         if (has(b.amount)) addBalance(doc, aid, b.amount, b.as_of);
       } else if (path.startsWith("/api/account/")) updateAccount(doc, id(), b);
       else if (path === "/api/balance") addBalance(doc, b.account_id, b.amount, b.as_of);
-      else if (path === "/api/txn") addTxn(doc, b.kind, b.category, b.amount, b.as_of, b.note);
+      else if (path === "/api/txn") addTxn(doc, b.kind, b.category, b.amount, b.as_of, b.note, b.card);
+      else if (path.startsWith("/api/txn/")) setTxnCat(doc, id(), b.category);
+      else if (path === "/api/inbox") takeIn(doc, b.rows);
       else if (path === "/api/budget") setBudget(doc, b.category, b.amount);
       else if (path === "/api/plan") setPlan(doc, b);
       else if (path === "/api/bill") addBill(doc, b.grp, b.name, b.amount, b.detail, b.ref, b.ends);
@@ -441,7 +472,7 @@
 
   const Kira = { ASSET_TYPES, DEBT_TYPES, EXPENSE_CATS, INCOME_CATS, EPF_TARGETS, PLAN_DEFAULTS,
     today, num, iso, emptyDoc, fromFile, addAccount, updateAccount, addBalance, deleteAccount, addTxn,
-    deleteTxn, setBudget, addBill, updateBill, deleteBill, setPaid, bills, getPlan, setPlan,
+    setTxnCat, takeIn, deleteTxn, setBudget, addBill, updateBill, deleteBill, setPaid, bills, getPlan, setPlan,
     latestBalances, netWorthHistory, monthSummary, avgMonthlySpend, payoff, project, zakat, taxOn,
     incomeTax, state, apply };
   if (typeof module !== "undefined" && module.exports) module.exports = Kira;

@@ -26,6 +26,20 @@ eq([m.income, m.spent], [5000, 150]);
 eq(m.cats, [{ category: "Makan", spent: 150, budget: 120 }]);
 eq(K.avgMonthlySpend(doc, day), 150);
 
+// phone capture: a row comes in once, the shop's last category is reused, a correction teaches the next one
+const cap = (id, merchant, amount) => ({ id, merchant, amount, card: "Maybank Visa", as_of: "2026-03-07" });
+K.apply(doc, "POST", "/api/inbox", { rows: [cap(1, "MYDIN", "40.50")] });
+K.apply(doc, "POST", "/api/inbox", { rows: [cap(1, "MYDIN", "40.50")] });   // same row again: skipped
+const first = doc.txns.find(t => t.src === 1);
+eq([doc.txns.filter(t => t.src === 1).length, first.category, first.note, first.card], [1, "Others", "MYDIN", "Maybank Visa"]);
+K.apply(doc, "POST", "/api/txn/" + first.id, { category: "Groceries" });
+K.takeIn(doc, [cap(2, "mydin", 9.5)]);
+eq(doc.txns.find(t => t.src === 2).category, "Groceries");
+eq(K.monthSummary(doc, "2026-03").cards, [{ card: "Maybank Visa", spent: 50 }]);
+assert.throws(() => K.setTxnCat(doc, first.id, "Salary"), /Unknown category/);
+assert.throws(() => K.takeIn(doc, [cap(3, "X", "abc")]), /out of range/);
+doc.txns = doc.txns.filter(t => !t.src);                         // leave the sums below as they were
+
 // emergency fund: bank accounts count by default, target = months x spending
 const c = K.addAccount(doc, "Maybank", "Bank");
 K.addBalance(doc, c, 9000, "2026-02-01");
