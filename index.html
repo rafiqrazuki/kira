@@ -1,13 +1,17 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>($..$)</title>
-<meta name="theme-color" content="#F2F2F7"><meta name="apple-mobile-web-app-title" content="($..$)">
+<meta name="theme-color" content="#F2F2F7"><meta name="theme-color" media="(prefers-color-scheme:dark)" content="#000000"><meta name="apple-mobile-web-app-title" content="($..$)">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-180.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="kira-core.js?v=2"></script>
 <style>
-:root{--paper:#F2F2F7;--panel:#fff;--fill:#F2F2F7;--ink:#0A0A0A;--mut:#626262;--line:#E8E8E8;--ok:#248A3D;--red:#D70015;
+:root{--paper:#F2F2F7;--panel:#fff;--fill:#F2F2F7;--ink:#0A0A0A;--on:#fff;--mut:#626262;--line:#E8E8E8;--track:#E5E5EA;--wash:rgba(10,10,10,.06);
+--bar:#0A0A0A;--ok:#248A3D;--red:#D70015;
 --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+/* dark mode follows the phone's own setting. --on is the text colour on an --ink background */
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#000;--panel:#1C1C1E;--fill:#2C2C2E;--ink:#fff;--on:#000;--mut:#8D8D93;--line:#38383A;
+--track:#3A3A3C;--wash:rgba(255,255,255,.08);--bar:#1C1C1E;--ok:#30D158;--red:#FF453A}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -19,7 +23,7 @@ nav{position:sticky;top:0;height:100vh;padding:28px 14px;background:var(--panel)
 nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:500}
 nav svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav a:hover{background:var(--fill)}
-nav a[aria-current=page]{background:var(--ink);color:#fff}
+nav a[aria-current=page]{background:var(--ink);color:var(--on)}
 main{padding:36px 40px 96px;max-width:900px}
 h1{font:700 30px/1.1 var(--sans);letter-spacing:-.025em;margin:0 0 16px}
 h2{font:600 18px/1.2 var(--sans);letter-spacing:-.01em;margin:0 0 12px}
@@ -57,7 +61,7 @@ select.cat{width:100%;max-width:220px;padding:6px 8px;border-radius:9px}
 #qAmt{max-width:280px;font-size:22px;font-weight:600}
 .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:12px 0 0}.chips button{padding:14px 8px;border-radius:14px;font-size:14px}
 input[type=checkbox]{width:auto;accent-color:var(--ok);margin-right:8px}
-button{font:inherit;font-weight:600;cursor:pointer;border-radius:999px;border:0;background:var(--ink);color:#fff;padding:11px 20px}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:999px;border:0;background:var(--ink);color:var(--on);padding:11px 20px}
 form.box button{grid-column:1/-1;justify-self:start}
 button.ghost{background:var(--fill);color:var(--ink)}
 button.x{background:none;border:0;border-radius:0;color:var(--mut);font-weight:500;font-size:13px;padding:2px 0;text-decoration:underline}
@@ -68,15 +72,14 @@ button.x:hover{color:var(--red)}
 .month button{flex:none;width:40px;height:40px;padding:0;font-size:20px;line-height:1}
 .month b{font:600 18px var(--sans);padding:0 8px}
 .scroll{overflow-x:auto;margin-top:10px}
-#tBills{min-width:780px}
-#tBills tr>:first-child{position:sticky;left:0;background:var(--panel);min-width:150px}
+#tBills tr>:first-child{position:sticky;left:0;background:var(--panel);min-width:120px}
 main a{color:var(--ink);font-weight:500}
 #tBills .c{text-align:center;padding:10px 3px}#tBills .now{background:var(--fill)}
 #tBills td .mut{overflow-wrap:anywhere}
-/* a month with no payment due is blacked out, as in the spreadsheet this list came from */
-#tBills .off{background:var(--ink)}
-#tBills .sk{width:22px;height:22px;padding:0;border-radius:6px;background:var(--panel);box-shadow:0 0 0 1px #8E8E93;vertical-align:middle}
-#tBills .off .sk{background:var(--ink);box-shadow:0 0 0 1px #fff}
+/* a month with nothing due shows a dash where the tick box would be */
+#tBills .off{color:var(--mut)}
+#tBills .sk{width:22px;height:22px;padding:0;border-radius:6px;background:var(--panel);color:var(--mut);box-shadow:0 0 0 1px #8E8E93;vertical-align:middle;font-weight:400;line-height:1}
+#tBills .off .sk{background:var(--fill);box-shadow:0 0 0 1px var(--line)}
 #tMon tr.cur td{font-weight:700;background:var(--fill)}
 #tMon td:first-child,#tMon th:first-child{padding-left:8px}#tMon .r{padding-right:8px}
 .stats{display:flex;flex-wrap:wrap;gap:8px 36px;color:var(--mut);font-size:14px}
@@ -88,7 +91,7 @@ main a{color:var(--ink);font-weight:500}
 .cats li.pick{display:flex;justify-content:space-between;gap:12px}
 .cats label{display:block;font-size:16px;font-weight:400;color:var(--ink)}
 .row{display:flex;justify-content:space-between;gap:12px}.row>:last-child{white-space:nowrap}
-.bar{height:8px;border-radius:4px;background:#E5E5EA;overflow:hidden;margin-top:7px}
+.bar{height:8px;border-radius:4px;background:var(--track);overflow:hidden;margin-top:7px}
 .bar.big{height:12px;border-radius:6px;max-width:560px;margin:0 0 14px}
 .bar i{display:block;height:100%;background:var(--ink)}.bar i.over{background:var(--red)}
 /* the balance card at the top of a page: red, with the same engraving lines as the note strip */
@@ -101,10 +104,10 @@ main a{color:var(--ink);font-weight:500}
 #login form{width:min(380px,100%);grid-template-columns:1fr}
 #login .brand{padding:0 0 8px}
 #loginMsg{color:var(--red);margin:0}
-#msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:16px;max-width:90vw;z-index:9}
+#msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--on);padding:12px 18px;border-radius:16px;max-width:90vw;z-index:9}
 @media(max-width:760px){
 .app{display:block}
-nav{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;flex-direction:row;gap:0;padding:8px 6px calc(8px + env(safe-area-inset-bottom));border:0;border-radius:22px 22px 0 0;background:var(--ink);z-index:5;overflow-x:auto;scrollbar-width:none}
+nav{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;flex-direction:row;gap:0;padding:8px 6px calc(8px + env(safe-area-inset-bottom));border:0;border-radius:22px 22px 0 0;background:var(--bar);box-shadow:0 -1px 0 var(--line);z-index:5;overflow-x:auto;scrollbar-width:none}
 .brand,.hm{display:none}
 nav a{flex:1 0 68px;flex-direction:column;gap:3px;font-size:11px;padding:6px 4px;white-space:nowrap;color:#8E8E93}
 nav a:hover,nav a[aria-current=page]{background:none}
@@ -160,9 +163,9 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 <h1>Monthly commitments</h1>
 <div class="fig" id="cTotal"></div>
 <p id="cLine"></p>
-<h2>Paid each month</h2>
-<div class="month"><button type="button" data-y="-1" aria-label="Previous year">&lsaquo;</button>
-<b id="cYear"></b><button type="button" data-y="1" aria-label="Next year">&rsaquo;</button></div>
+<h2>What to pay</h2>
+<div class="month"><button type="button" data-bm="-1" aria-label="Previous month">&lsaquo;</button>
+<b id="cMon"></b><button type="button" data-bm="1" aria-label="Next month">&rsaquo;</button></div>
 <p><button type="button" class="ghost" id="skipMode"></button> <span class="mut" id="skipNote"></span></p>
 <div class="scroll"><table id="tBills"><thead></thead><tbody></tbody></table></div>
 <div class="forms">
@@ -342,7 +345,7 @@ const span=m=>m<12?pl(m,'month'):pl(Math.floor(m/12),'year')+(m%12?' '+pl(m%12,'
 const opts=a=>a.map(t=>`<option>${esc(t)}</option>`).join('');
 const COL={"EPF":"#0B7A75","ASB":"#2F6DB5","Tabung Haji":"#2E8B57","Bank":"#6A4C9C","Fixed deposit":"#9A84C9","Unit trust":"#D98324",
  "Stocks":"#C8443C","PRS":"#55A6A2","Gold":"#B8862B","Crypto":"#3B4A54","Property":"#7A5C3E","Other asset":"#9AA8A6"};
-let S,month=today().slice(0,7),year=+today().slice(0,4),pinned=null,skipMode=false;const charts={};
+let S,month=today().slice(0,7),bm=month,pinned=null,skipMode=false;const charts={};
 
 function say(t){const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>m.hidden=true,6000)}
 // ---- storage: everything is one JSON document, kept in this person's row of the Supabase table "kira".
@@ -377,16 +380,18 @@ function api(method,url,body){
     try{Kira.apply(next,method,url,body)}catch(e){say(e.message||'That did not save. Check the numbers and try again.');throw e}
     await save(next);return{ok:true}};
   return queue=queue.then(run,run)}
-async function load(){S=Kira.state(DOC,month,null,year);render()}
+async function load(){S=Kira.state(DOC,month,null,+bm.slice(0,4));render()}
 
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 function line(sel,labels,sets,prefix=''){
   if(!window.Chart)return;
+  Chart.defaults.color=css('--mut');
   charts[sel]?.destroy();
   charts[sel]=new Chart($(sel),{type:'line',data:{labels,datasets:sets.map(s=>({tension:.25,pointRadius:0,borderWidth:2,...s}))},
     options:{animation:false,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
       plugins:{legend:{display:sets.length>1,position:'bottom',labels:{boxWidth:20,boxHeight:2}},
         tooltip:{callbacks:{title:t=>prefix+t[0].label,label:c=>c.dataset.label+': '+rm(c.parsed.y)}}},
-      scales:{x:{grid:{display:false},ticks:{maxTicksLimit:9}},y:{border:{display:false},grid:{color:'#E8E8E8'},ticks:{callback:short,maxTicksLimit:6}}}}})}
+      scales:{x:{grid:{display:false},ticks:{maxTicksLimit:9}},y:{border:{display:false},grid:{color:css('--line')},ticks:{callback:short,maxTicksLimit:6}}}}})}
 
 function rOverview(){
   const acc=S.accounts;
@@ -405,37 +410,44 @@ function rOverview(){
   const sel=$('#fBal [name=account_id]'),keep=sel.value;
   sel.innerHTML=acc.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');if(keep)sel.value=keep;
   const h=S.history;$('#histWrap').hidden=h.length<2;$('#histNote').hidden=h.length>=2;
-  if(h.length>=2)line('#cHist',h.map(x=>x.date),[{label:'Net worth',data:h.map(x=>x.net_worth),borderColor:'#0A0A0A',
-    backgroundColor:'rgba(10,10,10,.06)',fill:true,pointRadius:h.length<40?3:0}]);
+  if(h.length>=2)line('#cHist',h.map(x=>x.date),[{label:'Net worth',data:h.map(x=>x.net_worth),borderColor:css('--ink'),
+    backgroundColor:css('--wash'),fill:true,pointRadius:h.length<40?3:0}]);
 }
 
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const step=(ym,k)=>{const[y,m]=ym.split('-').map(Number),n=new Date(y,m-1+k,1);return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')};
 function rBills(){
-  const b=S.bills,t=today(),cur=+t.slice(0,4)==b.year?+t.slice(5,7)-1:-1,now=i=>i==cur?' now':'';
-  $('#cYear').textContent=b.year;
-  $('#cTotal').innerHTML='<small>RM</small>'+nf(b.total,2)+'<small class="after">a month</small>';
-  const due=cur<0?[]:b.rows.filter(r=>!r.skip[cur]),done=due.filter(r=>r.paid[cur]);
+  const b=S.bills,mi=+bm.slice(5)-1,m=b.months[mi],pm=step(bm,-1),pi=+pm.slice(5)-1;
+  const pb=mi?b:Kira.bills(DOC,b.year-1);   // January looks back into the year before
+  // one column for the month in view, and one for the month before it while that still has something unpaid
+  const cols=[...(pb.months[pi].left>0?[{b:pb,i:pi,ym:pm,now:''}]:[]),{b,i:mi,ym:bm,now:' now'}];
+  $('#cMon').textContent=new Date(b.year,mi,1).toLocaleDateString('en-MY',{month:'long',year:'numeric'});
+  $('#cTotal').innerHTML='<small>RM</small>'+nf(m.total,2)+`<small class="after">in ${MON[mi]}</small>`;
+  const due=b.rows.filter(r=>!r.skip[mi]),done=due.filter(r=>r.paid[mi]);
   $('#cLine').textContent=!b.rows.length?'Nothing here yet. Add your loans, bills and takaful below, then tick each one as you pay it.'
-    :cur<0?`Ticks for ${b.year}.`:`${MON[cur]}: ${done.length} of ${due.length} paid, ${rm(b.months[cur].paid,2)} so far, ${rm(b.months[cur].left,2)} still to pay.`;
-  $('#tBills thead').innerHTML=b.rows.length?`<tr><th>Commitment</th><th class="r">RM a month</th>${MON.map((m,i)=>`<th class="c${now(i)}">${m}</th>`).join('')}</tr>`:'';
-  const groups=new Map();b.rows.forEach(r=>groups.set(r.grp,[...(groups.get(r.grp)||[]),r]));
+    :`${done.length} of ${due.length} paid, ${rm(m.paid,2)} so far, ${rm(m.left,2)} still to pay.`+(cols.length>1?` ${MON[pi]} still has ${rm(pb.months[pi].left,2)} unpaid.`:'');
+  $('#tBills thead').innerHTML=b.rows.length?`<tr><th>Commitment</th><th class="r">RM</th>${cols.map(c=>`<th class="c${c.now}">${MON[c.i]}</th>`).join('')}</tr>`:'';
+  const groups=new Map();b.rows.forEach((r,k)=>groups.set(r.grp,[...(groups.get(r.grp)||[]),k]));
   $('#grpList').innerHTML=[...groups.keys()].map(g=>`<option value="${esc(g)}">`).join('');
   const link=r=>/^https?:\/\//.test(r.ref)?`<a href="${esc(r.ref)}" target="_blank" rel="noopener">payment page</a>`:esc(r.ref);
-  $('#tBills tbody').innerHTML=[...groups].map(([g,rows])=>
-    `<tr class="grp"><th>${esc(g)} <span class="mut">${rm(rows.reduce((s,r)=>s+r.amount,0),2)} a month</span></th><th colspan="13"></th></tr>`
-    +rows.map(r=>`<tr><td>${esc(r.name)}<div class="mut">${[esc(r.detail),link(r),r.ends?'ends '+esc(r.ends):''].filter(Boolean).join(', ')}</div>
-      <button class="x" data-delbill="${r.id}" aria-label="Delete ${esc(r.name)} ${esc(r.detail)}">Delete</button></td>
-      <td class="r"><input class="sm" type="number" step="0.01" min="0" value="${r.amount}" data-k="b${r.id}" data-billamt="${r.id}" aria-label="Amount for ${esc(r.name)} ${esc(r.detail)}"></td>
-      ${r.paid.map((p,i)=>{const off=r.skip[i],ym=`${b.year}-${String(i+1).padStart(2,'0')}`,who=esc([r.name,r.detail].filter(Boolean).join(' '));
-        return `<td class="c${now(i)}${off?' off':''}"${off&&!skipMode?' aria-label="No payment needed"':''}>${
-          skipMode?`<button type="button" class="sk" data-k="s${r.id}-${i}" data-skip="${r.id}" data-ym="${ym}" aria-pressed="${off}" aria-label="${who}: no payment needed in ${MON[i]}"></button>`
-          :off?'':`<input type="checkbox" ${p?'checked':''} data-k="p${r.id}-${i}" data-bill="${r.id}" data-ym="${ym}" aria-label="${who} paid in ${MON[i]}">`}</td>`}).join('')}</tr>`).join('')).join('');
+  // a commitment with nothing due in the months shown is left out, except while marking
+  const shown=k=>skipMode||cols.some(c=>!c.b.rows[k].skip[c.i]);
+  $('#tBills tbody').innerHTML=[...groups].map(([g,all])=>{const ks=all.filter(shown);if(!ks.length)return'';
+    return `<tr class="grp"><th>${esc(g)} <span class="mut">${rm(ks.reduce((t,k)=>t+(b.rows[k].skip[mi]?0:b.rows[k].amount),0),2)}</span></th><th colspan="${1+cols.length}"></th></tr>`
+    +ks.map(k=>{const r=b.rows[k],who=esc([r.name,r.detail].filter(Boolean).join(' '));
+      return `<tr><td>${esc(r.name)}<div class="mut">${[esc(r.detail),link(r),r.ends?'ends '+esc(r.ends):''].filter(Boolean).join(', ')}</div>
+      <button class="x" data-delbill="${r.id}" aria-label="Delete ${who}">Delete</button></td>
+      <td class="r"><input class="sm" type="number" step="0.01" min="0" value="${r.amount}" data-k="b${r.id}" data-billamt="${r.id}" aria-label="Amount for ${who}"></td>
+      ${cols.map(c=>{const x=c.b.rows[k],off=x.skip[c.i];
+        return `<td class="c${c.now}${off?' off':''}"${off&&!skipMode?' aria-label="No payment needed"':''}>${
+          skipMode?`<button type="button" class="sk" data-k="s${r.id}-${c.ym}" data-skip="${r.id}" data-ym="${c.ym}" aria-pressed="${off}" aria-label="${who}: no payment needed in ${MON[c.i]}">${off?'&ndash;':''}</button>`
+          :off?'&ndash;':`<input type="checkbox" ${x.paid[c.i]?'checked':''} data-k="p${r.id}-${c.ym}" data-bill="${r.id}" data-ym="${c.ym}" aria-label="${who} paid in ${MON[c.i]}">`}</td>`}).join('')}</tr>`}).join('')}).join('');
   $('#skipMode').hidden=$('#skipNote').hidden=!b.rows.length;
   $('#skipMode').textContent=skipMode?'Done':'Mark months with no payment';
-  $('#skipNote').textContent=skipMode?'Tap a square to black it out. Tap again to bring it back.':'Black means nothing is due that month.';
-  const yr=k=>nf(b.months.reduce((s,m)=>s+m[k],0),2);
-  $('#tMon tbody').innerHTML=b.months.map((m,i)=>`<tr${i==cur?' class="cur"':''}><td>${MON[i]}</td><td class="r">${nf(m.total,2)}</td><td class="r">${nf(m.paid,2)}</td>
-    <td class="r${cur>=0&&i<=cur&&m.left?' neg':''}">${nf(m.left,2)}</td></tr>`).join('')
+  $('#skipNote').textContent=skipMode?'Tap a square to mark it as nothing due. Tap again to bring it back.':'Commitments with nothing due are hidden. A dash means nothing is due that month.';
+  const yr=k=>nf(b.months.reduce((t,x)=>t+x[k],0),2),past=i=>`${b.year}-${String(i+1).padStart(2,'0')}`<=today().slice(0,7);
+  $('#tMon tbody').innerHTML=b.months.map((x,i)=>`<tr${i==mi?' class="cur"':''}><td>${MON[i]}</td><td class="r">${nf(x.total,2)}</td><td class="r">${nf(x.paid,2)}</td>
+    <td class="r${past(i)&&x.left?' neg':''}">${nf(x.left,2)}</td></tr>`).join('')
     +`<tr class="grp"><th>${b.year}</th><th class="r">${yr('total')}</th><th class="r">${yr('paid')}</th><th class="r">${yr('left')}</th></tr>`;
 }
 
@@ -494,8 +506,8 @@ function rRetire(){
     +(r.crash?` After a ${p.crash_pct}% crash at ${p.crash_age} it <b class="${r.crash.runs_out?'neg':'pos'}">${lasts(r.crash)}</b>.`:'');
   $('#rIn').textContent=`Going in now: ${rm(r.monthly_now)} a month (EPF from you and your employer, plus other savings).`;
   $('#pin').textContent=pinned?'Clear pinned plan':'Pin this plan';
-  const sets=[{label:'Your plan',data:r.rows.map(x=>x.balance),borderColor:'#0A0A0A',backgroundColor:'rgba(10,10,10,.06)',fill:true}];
-  if(r.crash)sets.push({label:`With a ${p.crash_pct}% crash at ${p.crash_age}`,data:r.crash.rows.map(x=>x.balance),borderColor:'#D70015'});
+  const sets=[{label:'Your plan',data:r.rows.map(x=>x.balance),borderColor:css('--ink'),backgroundColor:css('--wash'),fill:true}];
+  if(r.crash)sets.push({label:`With a ${p.crash_pct}% crash at ${p.crash_age}`,data:r.crash.rows.map(x=>x.balance),borderColor:css('--red')});
   if(pinned)sets.push({label:'Pinned plan',data:r.rows.map(x=>pinned[x.age]??null),borderColor:'#8E8E93',borderDash:[5,4]});
   line('#cRet',r.rows.map(x=>x.age),sets,'Age ');
   const a=r.at60_today;
@@ -532,9 +544,7 @@ function show(){
   let t=(location.hash||'#overview').slice(1);if(!document.getElementById(t))t='overview';
   $$('main>section').forEach(s=>s.hidden=s.id!==t);
   $$('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+t?'page':'false'));
-  if(S)render();window.scrollTo(0,0);nowCol()}
-// on a narrow screen the year grid scrolls sideways: start it at the current month
-function nowCol(){const s=$('.scroll'),c=$('#tBills th.now');if(c&&s.clientWidth)s.scrollLeft=c.offsetLeft-s.clientWidth+c.offsetWidth+40}
+  if(S)render();window.scrollTo(0,0)}
 function txCats(){$('#fTx [name=category]').innerHTML=opts(S[$('#fTx [name=kind]').value=='in'?'income_cats':'expense_cats'])}
 function form(sel,url){$(sel).onsubmit=async e=>{e.preventDefault();
   const f=Object.fromEntries(new FormData(e.target));for(const k in f)if(f[k]==='')delete f[k];
@@ -560,9 +570,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   else if(d.delbill){if(confirm('Delete this commitment and all its paid ticks?')){await api('DELETE','/api/bill/'+d.delbill);load()}}
   else if(d.skip){await api('POST','/api/skip',{bill_id:+d.skip,ym:d.ym,skip:t.getAttribute('aria-pressed')!='true'}).catch(()=>{});load()}
   else if(t.id=='skipMode'){skipMode=!skipMode;render()}
-  else if(d.y){year+= +d.y;load()}
-  else if(d.m){const[y,m]=month.split('-').map(Number),n=new Date(y,m-1+ +d.m,1);
-    month=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');load()}
+  else if(d.bm){bm=step(bm,+d.bm);load()}
+  else if(d.m){month=step(month,+d.m);load()}
   else if(t.id=='signOut'){await sb?.auth.signOut();location.reload()}
   else if(t.id=='dl'){const a=document.createElement('a');a.download='kira-'+today()+'.json';
     a.href=URL.createObjectURL(new Blob([JSON.stringify(DOC,null,1)],{type:'application/json'}));a.click();URL.revokeObjectURL(a.href)}
@@ -629,8 +638,9 @@ async function start(){
   $('#fAcc [name=type]').innerHTML=og('I own',S.asset_types)+og('I owe',S.debt_types);
   $('#fBud [name=category]').innerHTML=opts(S.expense_cats);txCats();
   $('#qCats').innerHTML=S.expense_cats.map(c=>`<button type="button" class="ghost" data-quick="${esc(c)}">${esc(c)}</button>`).join('');
-  $$('input[type=date]').forEach(e=>e.value=today());nowCol()}
+  $$('input[type=date]').forEach(e=>e.value=today())}
 
-if(window.Chart){Chart.defaults.font.family='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';Chart.defaults.color='#626262'}
+if(window.Chart){Chart.defaults.font.family='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';}
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>S&&render());   // redraw the charts in the new colours
 show();start();
 </script></body></html>
