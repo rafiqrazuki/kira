@@ -49,7 +49,7 @@ p{margin:0 0 12px;max-width:68ch}
 .legend{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 28px}
 .legend li{display:flex;align-items:center;gap:8px}
 .legend i{width:10px;height:10px;border-radius:3px;flex:none}
-.legend b{margin-left:auto;font-weight:600}.legend span{color:var(--mut);width:4ch;text-align:right}
+.legend b{margin-left:auto;font-weight:600;white-space:nowrap}.legend span{color:var(--mut);width:4ch;text-align:right}
 .chart{height:240px}.chart.tall{height:320px;margin:6px 0 12px}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:10px 8px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
@@ -72,7 +72,6 @@ input[type=checkbox]{width:auto;accent-color:var(--ok);margin-right:8px}
 button{font:inherit;font-weight:600;cursor:pointer;border-radius:999px;border:0;background:var(--ink);color:var(--on);padding:11px 20px}
 form.box button{grid-column:1/-1;justify-self:start}
 button.ghost{background:var(--fill);color:var(--ink)}button.ghost[aria-pressed=true]{background:var(--ink);color:var(--on)}
-#icoNow{float:left;border-radius:14px;margin:2px 12px 6px 0}
 button.x{background:none;border:0;border-radius:0;color:var(--mut);font-weight:500;font-size:13px;padding:2px 0;text-decoration:underline}
 button.x:hover{color:var(--red)}
 .month{display:flex;gap:8px;max-width:300px;margin:0 0 14px;align-items:center}
@@ -151,7 +150,7 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 <h1>Dashboard</h1>
 <div class="fig" id="hNw"></div>
 <div class="stats"><div><b id="hOwn"></b>own</div><div><b id="hOwe"></b>owe</div></div>
-<div class="card" id="hPie"><div class="chart"><canvas id="cPie" role="img" aria-label="Share of each kind of asset"></canvas></div>
+<div class="card" id="hPie"><p class="mut" id="hPieOf"></p><div class="chart"><canvas id="cPie" role="img"></canvas></div>
 <ul class="legend" id="hLegend"></ul></div>
 <div class="tiles" id="hTiles"></div>
 </section>
@@ -330,11 +329,6 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 <h2>Appearance</h2>
 <p id="themeSet"><button type="button" class="ghost" data-theme-set="auto">Same as phone</button> <button type="button" class="ghost" data-theme-set="light">Light</button> <button type="button" class="ghost" data-theme-set="dark">Dark</button></p>
 <p class="mut">Saved on this device only.</p>
-<h2>App icon</h2>
-<p><img id="icoNow" src="icon-180.png" alt="Icon in use" width="60" height="60"> Use a picture from this phone as the Home Screen icon. The picture stays on this phone and is not uploaded.</p>
-<label class="inline">Picture<input type="file" id="icoFile" accept="image/*"></label>
-<p><button type="button" class="ghost" id="icoReset">Use the ($..$) icon</button></p>
-<p class="mut">The middle of the picture is used, so crop it square first. Do this in Safari, then remove the old ($..$) icon from the Home Screen, tap Share and choose Add to Home Screen.</p>
 <h2>Keep a copy</h2>
 <p>Download everything as one file now and then, and keep it somewhere safe. You can load it back here.</p>
 <button class="ghost" id="dl">Download a copy</button>
@@ -429,8 +423,12 @@ function rHome(){
   const N=Kira.state(DOC),mi=+N.budget.month.slice(5)-1,m=N.bills.months[mi],b=N.budget,f=N.fund,r=N.retire;
   $('#hNw').innerHTML=(N.net_worth<0?'−':'')+'<small>RM</small>'+nf(N.net_worth)+'<small class="after">net worth</small>';
   $('#hOwn').textContent=rm(N.assets);$('#hOwe').textContent=rm(N.debts);
-  const al=Object.entries(N.allocation).sort((x,y)=>y[1]-x[1]),tot=al.reduce((t,x)=>t+x[1],0),col=al.map(([t])=>COL[t]||'#9AA8A6');
-  $('#hPie').hidden=!al.length;
+  // the pie is what you own, by kind. With nothing owned yet it is what you owe, one slice for each debt
+  const own=Object.entries(N.allocation),pal=Object.values(COL);
+  const al=(own.length?own:N.accounts.filter(x=>x.debt&&x.amount>0).map(x=>[x.name,x.amount])).sort((x,y)=>y[1]-x[1]);
+  const tot=al.reduce((t,x)=>t+x[1],0),col=al.map(([t],i)=>own.length?COL[t]||'#9AA8A6':pal[i%pal.length]);
+  $('#hPie').hidden=!al.length;$('#hPieOf').textContent=own.length?'What you own':'What you owe';
+  $('#cPie').setAttribute('aria-label',own.length?'Share of each kind of asset':'Share of each debt');
   $('#hLegend').innerHTML=al.map(([t,v],i)=>`<li><i style="background:${col[i]}"></i>${esc(t)}<b>${rm(v)}</b><span>${Math.round(v/tot*100)}%</span></li>`).join('');
   if(al.length&&window.Chart){charts['#cPie']?.destroy();
     charts['#cPie']=new Chart($('#cPie'),{type:'pie',data:{labels:al.map(x=>x[0]),datasets:[{data:al.map(x=>x[1]),backgroundColor:col,borderColor:css('--panel'),borderWidth:2}]},
@@ -623,7 +621,6 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   else if(d.skip){await api('POST','/api/skip',{bill_id:+d.skip,ym:d.ym,skip:t.getAttribute('aria-pressed')!='true'}).catch(()=>{});load()}
   else if(t.id=='skipMode'){skipMode=!skipMode;render()}
   else if(d.themeSet){try{d.themeSet=='auto'?localStorage.removeItem('kira-theme'):localStorage.setItem('kira-theme',d.themeSet)}catch{}retheme()}
-  else if(t.id=='icoReset'){try{localStorage.removeItem('kira-icon')}catch{}icon()}
   else if(d.bm){bm=step(bm,+d.bm);load()}
   else if(d.m){month=step(month,+d.m);load()}
   else if(t.id=='signOut'){await sb?.auth.signOut();location.reload()}
@@ -638,17 +635,7 @@ $('#upFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
   if(!confirm(`Replace everything in ($..$) with this file? It has ${pl(d.accounts.length,'account')}, `
     +`${pl(d.bills.length,'commitment')} and ${d.txns.length} budget ${d.txns.length==1?'entry':'entries'}.`))return;
   await save(d).then(()=>{load();say('Loaded. Everything in ($..$) now comes from that file.')},()=>{})};
-
-// own icon: a picture kept on this device ('kira-icon') goes into the icon link the iPhone reads when the page is added to the Home Screen
-function icon(){let i=null;try{i=localStorage.getItem('kira-icon')}catch{}
-  $('link[rel=apple-touch-icon]').href=$('#icoNow').src=i||'icon-180.png';$('#icoReset').hidden=!i}
-$('#icoFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  let b;try{b=await createImageBitmap(f)}catch{return say('That file is not a picture.')}
-  const c=document.createElement('canvas'),s=Math.min(b.width,b.height);c.width=c.height=180;
-  c.getContext('2d').drawImage(b,(b.width-s)/2,(b.height-s)/2,s,s,0,0,180,180);
-  try{localStorage.setItem('kira-icon',c.toDataURL('image/png'))}catch{return say('Could not save the picture on this device.')}
-  icon();say('Icon set on this device. Add ($..$) to the Home Screen again to see it.')};
-icon();
+try{localStorage.removeItem('kira-icon')}catch{}   // left by the App icon card, which is gone
 $('#fLogin').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),m=$('#loginMsg');m.textContent='';
   const{error}=await sb.auth.signInWithPassword({email:f.get('email').trim(),password:f.get('password')});
   if(error)return m.textContent=/invalid/i.test(error.message)?'That email and password do not match. Try again.':error.message;
