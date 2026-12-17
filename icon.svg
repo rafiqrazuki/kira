@@ -1,21 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Kira's balance card: red, with engraving lines, and the note strip along its foot.
+  <!-- Kira's own "($..$)" face under water, going after a banknote on a hook.
        Kept inside the middle 80% so phones can crop it to a circle. -->
-  <defs>
-    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C8161D"/><stop offset="1" stop-color="#8C0D12"/></linearGradient>
-    <pattern id="engrave" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(25)">
-      <rect width="2.4" height="12" fill="#fff" opacity=".1"/>
-    </pattern>
-  </defs>
-  <rect width="512" height="512" fill="#0A0A0A"/>
-  <rect x="76" y="146" width="360" height="220" rx="34" fill="url(#red)"/>
-  <rect x="76" y="146" width="360" height="220" rx="34" fill="url(#engrave)"/>
-  <g fill="#fff">
-    <rect x="108" y="182" width="72" height="12" rx="6" opacity="0.7"/>
-    <rect x="108" y="206" width="200" height="40" rx="12"/>
-    <rect x="108" y="300" width="120" height="32" rx="6"/>
-    <rect x="232" y="300" width="79" height="32" rx="6" opacity="0.78"/>
-    <rect x="315" y="300" width="51" height="32" rx="6" opacity="0.56"/>
-    <rect x="370" y="300" width="34" height="32" rx="6" opacity="0.36"/>
+  <defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1583C4"/><stop offset="1" stop-color="#0B3A66"/></linearGradient></defs>
+  <rect width="512" height="512" fill="url(#sea)"/>
+  <ellipse cx="140" cy="70" rx="150" ry="22" fill="#fff" opacity="0.16"/>
+  <ellipse cx="380" cy="112" rx="130" ry="16" fill="#fff" opacity="0.12"/>
+  <ellipse cx="250" cy="160" rx="90" ry="10" fill="#fff" opacity="0.1"/>
+  <g transform="rotate(-14 400 222)">
+    <rect x="332.0" y="183.0" width="136" height="78" rx="10" fill="#2FA84F" stroke="#0A0A0A" stroke-width="6"/>
+    <rect x="343.0" y="194.0" width="114" height="56" rx="5" fill="none" stroke="#BFEFC8" stroke-width="4"/>
+    <circle cx="400" cy="222" r="22" fill="#BFEFC8"/>
+    <text x="400" y="222" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="32" fill="#1B7F3B">$</text>
   </g>
+  <path d="M396 0V184a20 20 0 1 1-32-16" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="195" cy="305" r="128" fill="#FFD21F" stroke="#0A0A0A" stroke-width="8"/>
+  <path d="M142 352a56 46 0 0 0 112 0z" fill="#0A0A0A"/>
+  <circle cx="155" cy="275" r="46" fill="#fff" stroke="#0A0A0A" stroke-width="6"/>
+  <text x="155" y="275" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="62" fill="#1B7F3B">$</text>
+  <circle cx="245" cy="268" r="46" fill="#fff" stroke="#0A0A0A" stroke-width="6"/>
+  <text x="245" y="268" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="62" fill="#1B7F3B">$</text>
+  <circle cx="332" cy="338" r="9" fill="none" stroke="#fff" stroke-width="3" opacity=".8"/>
+  <circle cx="354" cy="378" r="6" fill="none" stroke="#fff" stroke-width="3" opacity=".8"/>
+  <circle cx="318" cy="398" r="4" fill="none" stroke="#fff" stroke-width="3" opacity=".8"/>
+  <circle cx="118" cy="150" r="7" fill="none" stroke="#fff" stroke-width="3" opacity=".8"/>
 </svg>

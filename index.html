@@ -110,7 +110,8 @@ main a{color:var(--ink);font-weight:500}
 .hero .bar{background:rgba(255,255,255,.28)}.hero .bar i,.hero .bar i.over{background:#fff}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .tile{display:block;background:var(--panel);border-radius:20px;padding:16px;color:var(--ink);text-decoration:none;font-size:14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
-.tile b{display:block;font:700 20px/1.2 var(--sans);letter-spacing:-.02em;margin:6px 0 4px}
+.tile b{display:block;font:700 20px/1.2 var(--sans);letter-spacing:-.02em;margin-top:6px}
+#hPie .chart{height:200px;margin-bottom:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px 18px;margin-bottom:12px}
 #login{position:fixed;inset:0;z-index:20;background:var(--paper);display:grid;place-items:center;padding:16px;overflow:auto}
 #login form{width:min(380px,100%);grid-template-columns:1fr}
@@ -149,7 +150,9 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 <section id="home">
 <h1>Dashboard</h1>
 <div class="fig" id="hNw"></div>
-<p id="hLine"></p>
+<div class="stats"><div><b id="hOwn"></b>own</div><div><b id="hOwe"></b>owe</div></div>
+<div class="card" id="hPie"><div class="chart"><canvas id="cPie" role="img" aria-label="Share of each kind of asset"></canvas></div>
+<ul class="legend" id="hLegend"></ul></div>
 <div class="tiles" id="hTiles"></div>
 </section>
 
@@ -360,7 +363,7 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 // lay each page out as cards: a new card at every h2, and a leading figure becomes the red balance card
 $$('main section,#dBody').forEach(s=>{let box;[...s.children].forEach(el=>{
-  if(el.matches('h1,.forms,.tiles,#dBody,#dEmpty')||(!box&&el.matches('.month')))return box=null;
+  if(el.matches('h1,.forms,.tiles,.card,#dBody,#dEmpty')||(!box&&el.matches('.month')))return box=null;
   if(!box||el.matches('h2')){box=document.createElement('div');box.className=el.matches('.fig,.stats')?'card hero':'card';el.before(box)}
   box.append(el)})});
 const nf=(n,d=0)=>Math.abs(n).toLocaleString('en-MY',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -423,19 +426,23 @@ function line(sel,labels,sets,prefix=''){
 
 // the dashboard always shows this month, whatever month the Commitments and Budget pages are turned to
 function rHome(){
-  const N=Kira.state(DOC),mi=+N.budget.month.slice(5)-1,m=N.bills.months[mi],b=N.budget,f=N.fund,r=N.retire,d=N.debt.base,h=N.history;
+  const N=Kira.state(DOC),mi=+N.budget.month.slice(5)-1,m=N.bills.months[mi],b=N.budget,f=N.fund,r=N.retire;
   $('#hNw').innerHTML=(N.net_worth<0?'−':'')+'<small>RM</small>'+nf(N.net_worth)+'<small class="after">net worth</small>';
-  const up=h.length>1?h.at(-1).net_worth-h.at(-2).net_worth:0;
-  $('#hLine').textContent=`You own ${rm(N.assets)} and owe ${rm(N.debts)}.`+(up?` ${up<0?'Down':'Up'} ${rm(Math.abs(up))} since ${h.at(-2).date}.`:'');
-  const due=N.bills.rows.filter(x=>!x.skip[mi]),paid=due.filter(x=>x.paid[mi]).length;
-  const tile=(to,label,big,sub,cls='')=>`<a class="tile" href="#${to}"><span class="mut">${label}</span><b class="${cls}">${big}</b>${sub}</a>`;
-  $('#hTiles').innerHTML=
-    tile('bills','Commitments, '+MON[mi],rm(m.left,2),due.length?`still to pay. ${paid} of ${due.length} paid, ${rm(m.total,2)} in all.`:'Nothing due this month.',due.length&&!m.left?'pos':'')
-    +tile('budget','Budget, '+MON[mi],rm(b.spent),b.income?`spent. ${rm(b.income-b.spent)} left of ${rm(b.income)} that came in.`:'spent. No income recorded this month.',b.income&&b.spent>b.income?'neg':'')
-    +tile('debts','Debts',rm(N.debts),!(N.debts>0)?'Nothing owed.':d.months==null?'owed. A payment is too low to clear it.':`owed. Debt-free in ${span(d.months)}.`)
-    +tile('fund','Emergency fund',f.monthly?(f.fund/f.monthly).toFixed(1)+' months':rm(f.fund),f.monthly?`covered. Target is ${pl(f.months,'month')}.`:'set aside. Add your monthly spending to see how long it lasts.',f.monthly&&f.fund>=f.target?'pos':'')
-    +tile('retire','Retirement at '+N.plan.retire_age,rm(r.at_retire),r.runs_out?`It runs out at age ${r.runs_out}.`:`It lasts past ${N.plan.end_age}.`,r.runs_out?'neg':'')
-    +tile('zakat','Zakat and tax',rm(N.zakat.total+N.tax.tax),`for the year. Zakat ${rm(N.zakat.total)}, income tax ${rm(N.tax.tax)}.`);
+  $('#hOwn').textContent=rm(N.assets);$('#hOwe').textContent=rm(N.debts);
+  const al=Object.entries(N.allocation).sort((x,y)=>y[1]-x[1]),tot=al.reduce((t,x)=>t+x[1],0),col=al.map(([t])=>COL[t]||'#9AA8A6');
+  $('#hPie').hidden=!al.length;
+  $('#hLegend').innerHTML=al.map(([t,v],i)=>`<li><i style="background:${col[i]}"></i>${esc(t)}<b>${rm(v)}</b><span>${Math.round(v/tot*100)}%</span></li>`).join('');
+  if(al.length&&window.Chart){charts['#cPie']?.destroy();
+    charts['#cPie']=new Chart($('#cPie'),{type:'pie',data:{labels:al.map(x=>x[0]),datasets:[{data:al.map(x=>x[1]),backgroundColor:col,borderColor:css('--panel'),borderWidth:2}]},
+      options:{animation:false,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>rm(c.parsed)}}}}})}
+  const due=N.bills.rows.filter(x=>!x.skip[mi]);
+  const tile=(to,label,big,cls='')=>`<a class="tile" href="#${to}"><span class="mut">${label}</span><b class="${cls}">${big}</b></a>`;
+  $('#hTiles').innerHTML=tile('bills','To pay, '+MON[mi],rm(m.left,2),due.length&&!m.left?'pos':'')
+    +tile('budget','Spent, '+MON[mi],rm(b.spent),b.income&&b.spent>b.income?'neg':'')
+    +tile('debts','Debts',rm(N.debts))
+    +tile('fund','Emergency fund',f.monthly?(f.fund/f.monthly).toFixed(1)+' months':rm(f.fund),f.monthly&&f.fund>=f.target?'pos':'')
+    +tile('retire','At '+N.plan.retire_age,rm(r.at_retire),r.runs_out?'neg':'')
+    +tile('zakat','Zakat and tax',rm(N.zakat.total+N.tax.tax));
 }
 
 function rOverview(){
