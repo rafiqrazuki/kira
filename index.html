@@ -1,6 +1,14 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>($..$)</title>
-<meta name="theme-color" content="#F2F2F7"><meta name="theme-color" media="(prefers-color-scheme:dark)" content="#000000"><meta name="apple-mobile-web-app-title" content="($..$)">
+<meta name="theme-color" content="#F2F2F7"><meta name="apple-mobile-web-app-title" content="($..$)">
+<script>
+// light or dark: the choice saved on this device ('kira-theme'), or else the device's own setting
+const DARK=matchMedia('(prefers-color-scheme:dark)');
+function theme(){let p=null;try{p=localStorage.getItem('kira-theme')}catch{}
+  const d=p?p=='dark':DARK.matches;document.documentElement.dataset.theme=d?'dark':'light';
+  document.querySelector('meta[name=theme-color]').content=d?'#000000':'#F2F2F7';return p||'auto'}
+theme();
+</script>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-180.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
@@ -9,9 +17,9 @@
 :root{--paper:#F2F2F7;--panel:#fff;--fill:#F2F2F7;--ink:#0A0A0A;--on:#fff;--mut:#626262;--line:#E8E8E8;--track:#E5E5EA;--wash:rgba(10,10,10,.06);
 --bar:#0A0A0A;--ok:#248A3D;--red:#D70015;
 --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
-/* dark mode follows the phone's own setting. --on is the text colour on an --ink background */
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#000;--panel:#1C1C1E;--fill:#2C2C2E;--ink:#fff;--on:#000;--mut:#8D8D93;--line:#38383A;
---track:#3A3A3C;--wash:rgba(255,255,255,.08);--bar:#1C1C1E;--ok:#30D158;--red:#FF453A}}
+/* theme() in the head sets data-theme. --on is the text colour on an --ink background */
+:root[data-theme=dark]{color-scheme:dark;--paper:#000;--panel:#1C1C1E;--fill:#2C2C2E;--ink:#fff;--on:#000;--mut:#8D8D93;--line:#38383A;
+--track:#3A3A3C;--wash:rgba(255,255,255,.08);--bar:#1C1C1E;--ok:#30D158;--red:#FF453A}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -63,7 +71,7 @@ select.cat{width:100%;max-width:220px;padding:6px 8px;border-radius:9px}
 input[type=checkbox]{width:auto;accent-color:var(--ok);margin-right:8px}
 button{font:inherit;font-weight:600;cursor:pointer;border-radius:999px;border:0;background:var(--ink);color:var(--on);padding:11px 20px}
 form.box button{grid-column:1/-1;justify-self:start}
-button.ghost{background:var(--fill);color:var(--ink)}
+button.ghost{background:var(--fill);color:var(--ink)}button.ghost[aria-pressed=true]{background:var(--ink);color:var(--on)}
 button.x{background:none;border:0;border-radius:0;color:var(--mut);font-weight:500;font-size:13px;padding:2px 0;text-decoration:underline}
 button.x:hover{color:var(--red)}
 .month{display:flex;gap:8px;max-width:300px;margin:0 0 14px;align-items:center}
@@ -304,6 +312,9 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 <h1>Your data</h1>
 <p id="meWho"></p>
 <button class="ghost" id="signOut">Sign out</button>
+<h2>Appearance</h2>
+<p id="themeSet"><button type="button" class="ghost" data-theme-set="auto">Same as phone</button> <button type="button" class="ghost" data-theme-set="light">Light</button> <button type="button" class="ghost" data-theme-set="dark">Dark</button></p>
+<p class="mut">Saved on this device only.</p>
 <h2>Keep a copy</h2>
 <p>Download everything as one file now and then, and keep it somewhere safe. You can load it back here.</p>
 <button class="ghost" id="dl">Download a copy</button>
@@ -570,6 +581,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   else if(d.delbill){if(confirm('Delete this commitment and all its paid ticks?')){await api('DELETE','/api/bill/'+d.delbill);load()}}
   else if(d.skip){await api('POST','/api/skip',{bill_id:+d.skip,ym:d.ym,skip:t.getAttribute('aria-pressed')!='true'}).catch(()=>{});load()}
   else if(t.id=='skipMode'){skipMode=!skipMode;render()}
+  else if(d.themeSet){try{d.themeSet=='auto'?localStorage.removeItem('kira-theme'):localStorage.setItem('kira-theme',d.themeSet)}catch{}retheme()}
   else if(d.bm){bm=step(bm,+d.bm);load()}
   else if(d.m){month=step(month,+d.m);load()}
   else if(t.id=='signOut'){await sb?.auth.signOut();location.reload()}
@@ -641,6 +653,10 @@ async function start(){
   $$('input[type=date]').forEach(e=>e.value=today())}
 
 if(window.Chart){Chart.defaults.font.family='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';}
-matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>S&&render());   // redraw the charts in the new colours
+// apply the theme, show which choice is on, and redraw the charts in the new colours
+function retheme(){const r=document.documentElement,was=r.dataset.theme,p=theme();
+  $$('[data-theme-set]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.themeSet==p));if(S&&was!=r.dataset.theme)render()}
+// a page in the background gets no 'change' event, so look again when it comes back to the front
+DARK.addEventListener('change',retheme);document.addEventListener('visibilitychange',retheme);retheme();
 show();start();
 </script></body></html>
