@@ -72,6 +72,7 @@ input[type=checkbox]{width:auto;accent-color:var(--ok);margin-right:8px}
 button{font:inherit;font-weight:600;cursor:pointer;border-radius:999px;border:0;background:var(--ink);color:var(--on);padding:11px 20px}
 form.box button{grid-column:1/-1;justify-self:start}
 button.ghost{background:var(--fill);color:var(--ink)}button.ghost[aria-pressed=true]{background:var(--ink);color:var(--on)}
+#icoNow{float:left;border-radius:14px;margin:2px 12px 6px 0}
 button.x{background:none;border:0;border-radius:0;color:var(--mut);font-weight:500;font-size:13px;padding:2px 0;text-decoration:underline}
 button.x:hover{color:var(--red)}
 .month{display:flex;gap:8px;max-width:300px;margin:0 0 14px;align-items:center}
@@ -315,6 +316,11 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 <h2>Appearance</h2>
 <p id="themeSet"><button type="button" class="ghost" data-theme-set="auto">Same as phone</button> <button type="button" class="ghost" data-theme-set="light">Light</button> <button type="button" class="ghost" data-theme-set="dark">Dark</button></p>
 <p class="mut">Saved on this device only.</p>
+<h2>App icon</h2>
+<p><img id="icoNow" src="icon-180.png" alt="Icon in use" width="60" height="60"> Use a picture from this phone as the Home Screen icon. The picture stays on this phone and is not uploaded.</p>
+<label class="inline">Picture<input type="file" id="icoFile" accept="image/*"></label>
+<p><button type="button" class="ghost" id="icoReset">Use the ($..$) icon</button></p>
+<p class="mut">The middle of the picture is used, so crop it square first. Do this in Safari, then remove the old ($..$) icon from the Home Screen, tap Share and choose Add to Home Screen.</p>
 <h2>Keep a copy</h2>
 <p>Download everything as one file now and then, and keep it somewhere safe. You can load it back here.</p>
 <button class="ghost" id="dl">Download a copy</button>
@@ -582,6 +588,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   else if(d.skip){await api('POST','/api/skip',{bill_id:+d.skip,ym:d.ym,skip:t.getAttribute('aria-pressed')!='true'}).catch(()=>{});load()}
   else if(t.id=='skipMode'){skipMode=!skipMode;render()}
   else if(d.themeSet){try{d.themeSet=='auto'?localStorage.removeItem('kira-theme'):localStorage.setItem('kira-theme',d.themeSet)}catch{}retheme()}
+  else if(t.id=='icoReset'){try{localStorage.removeItem('kira-icon')}catch{}icon()}
   else if(d.bm){bm=step(bm,+d.bm);load()}
   else if(d.m){month=step(month,+d.m);load()}
   else if(t.id=='signOut'){await sb?.auth.signOut();location.reload()}
@@ -596,6 +603,17 @@ $('#upFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
   if(!confirm(`Replace everything in ($..$) with this file? It has ${pl(d.accounts.length,'account')}, `
     +`${pl(d.bills.length,'commitment')} and ${d.txns.length} budget ${d.txns.length==1?'entry':'entries'}.`))return;
   await save(d).then(()=>{load();say('Loaded. Everything in ($..$) now comes from that file.')},()=>{})};
+
+// own icon: a picture kept on this device ('kira-icon') goes into the icon link the iPhone reads when the page is added to the Home Screen
+function icon(){let i=null;try{i=localStorage.getItem('kira-icon')}catch{}
+  $('link[rel=apple-touch-icon]').href=$('#icoNow').src=i||'icon-180.png';$('#icoReset').hidden=!i}
+$('#icoFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  let b;try{b=await createImageBitmap(f)}catch{return say('That file is not a picture.')}
+  const c=document.createElement('canvas'),s=Math.min(b.width,b.height);c.width=c.height=180;
+  c.getContext('2d').drawImage(b,(b.width-s)/2,(b.height-s)/2,s,s,0,0,180,180);
+  try{localStorage.setItem('kira-icon',c.toDataURL('image/png'))}catch{return say('Could not save the picture on this device.')}
+  icon();say('Icon set on this device. Add ($..$) to the Home Screen again to see it.')};
+icon();
 $('#fLogin').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),m=$('#loginMsg');m.textContent='';
   const{error}=await sb.auth.signInWithPassword({email:f.get('email').trim(),password:f.get('password')});
   if(error)return m.textContent=/invalid/i.test(error.message)?'That email and password do not match. Try again.':error.message;
