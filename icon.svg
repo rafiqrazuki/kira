@@ -1,18 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Kira's note strip: assets laid side by side like ringgit notes, with engraving lines.
+  <!-- Kira's balance card: red, with engraving lines, and the note strip along its foot.
        Kept inside the middle 80% so phones can crop it to a circle. -->
   <defs>
-    <pattern id="engrave" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(25)">
-      <rect width="2.4" height="10" fill="#fff" opacity=".2"/>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C8161D"/><stop offset="1" stop-color="#8C0D12"/></linearGradient>
+    <pattern id="engrave" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(25)">
+      <rect width="2.4" height="12" fill="#fff" opacity=".1"/>
     </pattern>
-    <clipPath id="note"><rect x="96" y="176" width="320" height="160" rx="18"/></clipPath>
   </defs>
-  <rect width="512" height="512" fill="#0F2A32"/>
-  <g clip-path="url(#note)">
-    <rect x="96" y="176" width="128" height="160" fill="#0B7A75"/>
-    <rect x="230" y="176" width="84" height="160" fill="#2F6DB5"/>
-    <rect x="320" y="176" width="54" height="160" fill="#B8862B"/>
-    <rect x="380" y="176" width="36" height="160" fill="#BF2F4A"/>
-    <rect x="96" y="176" width="320" height="160" fill="url(#engrave)"/>
+  <rect width="512" height="512" fill="#0A0A0A"/>
+  <rect x="76" y="146" width="360" height="220" rx="34" fill="url(#red)"/>
+  <rect x="76" y="146" width="360" height="220" rx="34" fill="url(#engrave)"/>
+  <g fill="#fff">
+    <rect x="108" y="182" width="72" height="12" rx="6" opacity="0.7"/>
+    <rect x="108" y="206" width="200" height="40" rx="12"/>
+    <rect x="108" y="300" width="120" height="32" rx="6"/>
+    <rect x="232" y="300" width="79" height="32" rx="6" opacity="0.78"/>
+    <rect x="315" y="300" width="51" height="32" rx="6" opacity="0.56"/>
+    <rect x="370" y="300" width="34" height="32" rx="6" opacity="0.36"/>
   </g>
 </svg>
