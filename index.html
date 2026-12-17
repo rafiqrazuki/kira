@@ -4,7 +4,7 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-180.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-<script src="kira-core.js"></script>
+<script src="kira-core.js?v=2"></script>
 <style>
 :root{--paper:#F2F2F7;--panel:#fff;--fill:#F2F2F7;--ink:#0A0A0A;--mut:#626262;--line:#E8E8E8;--ok:#248A3D;--red:#D70015;
 --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
@@ -73,6 +73,12 @@ button.x:hover{color:var(--red)}
 main a{color:var(--ink);font-weight:500}
 #tBills .c{text-align:center;padding:10px 3px}#tBills .now{background:var(--fill)}
 #tBills td .mut{overflow-wrap:anywhere}
+/* a month with no payment due is blacked out, as in the spreadsheet this list came from */
+#tBills .off{background:var(--ink)}
+#tBills .sk{width:22px;height:22px;padding:0;border-radius:6px;background:var(--panel);box-shadow:0 0 0 1px #8E8E93;vertical-align:middle}
+#tBills .off .sk{background:var(--ink);box-shadow:0 0 0 1px #fff}
+#tMon tr.cur td{font-weight:700;background:var(--fill)}
+#tMon td:first-child,#tMon th:first-child{padding-left:8px}#tMon .r{padding-right:8px}
 .stats{display:flex;flex-wrap:wrap;gap:8px 36px;color:var(--mut);font-size:14px}
 .stats b{display:block;font:700 26px/1.15 var(--sans);letter-spacing:-.02em;color:var(--ink)}
 .stats b.neg{color:var(--red)}
@@ -157,6 +163,7 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 <h2>Paid each month</h2>
 <div class="month"><button type="button" data-y="-1" aria-label="Previous year">&lsaquo;</button>
 <b id="cYear"></b><button type="button" data-y="1" aria-label="Next year">&rsaquo;</button></div>
+<p><button type="button" class="ghost" id="skipMode"></button> <span class="mut" id="skipNote"></span></p>
 <div class="scroll"><table id="tBills"><thead></thead><tbody></tbody></table></div>
 <div class="forms">
 <form class="box" id="fBill"><h3>Add a commitment</h3>
@@ -167,7 +174,10 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 <label>Account or reference no.<input name="ref" placeholder="optional"></label>
 <label>Ends<input name="ends" placeholder="optional, e.g. Jan-2059"></label>
 <button>Add commitment</button></form>
-</div></section>
+</div>
+<h2>Summary by month</h2>
+<table id="tMon"><thead><tr><th>Month</th><th class="r">Commitment</th><th class="r">Paid</th><th class="r">To be paid</th></tr></thead><tbody></tbody></table>
+</section>
 
 <section id="budget">
 <h1>Budget</h1>
@@ -332,7 +342,7 @@ const span=m=>m<12?pl(m,'month'):pl(Math.floor(m/12),'year')+(m%12?' '+pl(m%12,'
 const opts=a=>a.map(t=>`<option>${esc(t)}</option>`).join('');
 const COL={"EPF":"#0B7A75","ASB":"#2F6DB5","Tabung Haji":"#2E8B57","Bank":"#6A4C9C","Fixed deposit":"#9A84C9","Unit trust":"#D98324",
  "Stocks":"#C8443C","PRS":"#55A6A2","Gold":"#B8862B","Crypto":"#3B4A54","Property":"#7A5C3E","Other asset":"#9AA8A6"};
-let S,month=today().slice(0,7),year=+today().slice(0,4),pinned=null;const charts={};
+let S,month=today().slice(0,7),year=+today().slice(0,4),pinned=null,skipMode=false;const charts={};
 
 function say(t){const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>m.hidden=true,6000)}
 // ---- storage: everything is one JSON document, kept in this person's row of the Supabase table "kira".
@@ -404,9 +414,9 @@ function rBills(){
   const b=S.bills,t=today(),cur=+t.slice(0,4)==b.year?+t.slice(5,7)-1:-1,now=i=>i==cur?' now':'';
   $('#cYear').textContent=b.year;
   $('#cTotal').innerHTML='<small>RM</small>'+nf(b.total,2)+'<small class="after">a month</small>';
-  const done=cur<0?[]:b.rows.filter(r=>r.paid[cur]);
+  const due=cur<0?[]:b.rows.filter(r=>!r.skip[cur]),done=due.filter(r=>r.paid[cur]);
   $('#cLine').textContent=!b.rows.length?'Nothing here yet. Add your loans, bills and takaful below, then tick each one as you pay it.'
-    :cur<0?`Ticks for ${b.year}.`:`${MON[cur]}: ${done.length} of ${b.rows.length} paid, ${rm(done.reduce((s,r)=>s+r.amount,0),2)} so far.`;
+    :cur<0?`Ticks for ${b.year}.`:`${MON[cur]}: ${done.length} of ${due.length} paid, ${rm(b.months[cur].paid,2)} so far, ${rm(b.months[cur].left,2)} still to pay.`;
   $('#tBills thead').innerHTML=b.rows.length?`<tr><th>Commitment</th><th class="r">RM a month</th>${MON.map((m,i)=>`<th class="c${now(i)}">${m}</th>`).join('')}</tr>`:'';
   const groups=new Map();b.rows.forEach(r=>groups.set(r.grp,[...(groups.get(r.grp)||[]),r]));
   $('#grpList').innerHTML=[...groups.keys()].map(g=>`<option value="${esc(g)}">`).join('');
@@ -416,7 +426,17 @@ function rBills(){
     +rows.map(r=>`<tr><td>${esc(r.name)}<div class="mut">${[esc(r.detail),link(r),r.ends?'ends '+esc(r.ends):''].filter(Boolean).join(', ')}</div>
       <button class="x" data-delbill="${r.id}" aria-label="Delete ${esc(r.name)} ${esc(r.detail)}">Delete</button></td>
       <td class="r"><input class="sm" type="number" step="0.01" min="0" value="${r.amount}" data-k="b${r.id}" data-billamt="${r.id}" aria-label="Amount for ${esc(r.name)} ${esc(r.detail)}"></td>
-      ${r.paid.map((p,i)=>`<td class="c${now(i)}"><input type="checkbox" ${p?'checked':''} data-k="p${r.id}-${i}" data-bill="${r.id}" data-ym="${b.year}-${String(i+1).padStart(2,'0')}" aria-label="${esc(r.name)} ${esc(r.detail)} paid in ${MON[i]}"></td>`).join('')}</tr>`).join('')).join('');
+      ${r.paid.map((p,i)=>{const off=r.skip[i],ym=`${b.year}-${String(i+1).padStart(2,'0')}`,who=esc([r.name,r.detail].filter(Boolean).join(' '));
+        return `<td class="c${now(i)}${off?' off':''}"${off&&!skipMode?' aria-label="No payment needed"':''}>${
+          skipMode?`<button type="button" class="sk" data-k="s${r.id}-${i}" data-skip="${r.id}" data-ym="${ym}" aria-pressed="${off}" aria-label="${who}: no payment needed in ${MON[i]}"></button>`
+          :off?'':`<input type="checkbox" ${p?'checked':''} data-k="p${r.id}-${i}" data-bill="${r.id}" data-ym="${ym}" aria-label="${who} paid in ${MON[i]}">`}</td>`}).join('')}</tr>`).join('')).join('');
+  $('#skipMode').hidden=$('#skipNote').hidden=!b.rows.length;
+  $('#skipMode').textContent=skipMode?'Done':'Mark months with no payment';
+  $('#skipNote').textContent=skipMode?'Tap a square to black it out. Tap again to bring it back.':'Black means nothing is due that month.';
+  const yr=k=>nf(b.months.reduce((s,m)=>s+m[k],0),2);
+  $('#tMon tbody').innerHTML=b.months.map((m,i)=>`<tr${i==cur?' class="cur"':''}><td>${MON[i]}</td><td class="r">${nf(m.total,2)}</td><td class="r">${nf(m.paid,2)}</td>
+    <td class="r${cur>=0&&i<=cur&&m.left?' neg':''}">${nf(m.left,2)}</td></tr>`).join('')
+    +`<tr class="grp"><th>${b.year}</th><th class="r">${yr('total')}</th><th class="r">${yr('paid')}</th><th class="r">${yr('left')}</th></tr>`;
 }
 
 function rBudget(){
@@ -538,6 +558,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
     await api('POST','/api/txn',{kind:'out',category:d.quick,amount:v,as_of:today()});q.value='';load();say(`${rm(v,2)} added to ${d.quick}.`)}
   else if(d.deltx){await api('DELETE','/api/txn/'+d.deltx);load()}
   else if(d.delbill){if(confirm('Delete this commitment and all its paid ticks?')){await api('DELETE','/api/bill/'+d.delbill);load()}}
+  else if(d.skip){await api('POST','/api/skip',{bill_id:+d.skip,ym:d.ym,skip:t.getAttribute('aria-pressed')!='true'}).catch(()=>{});load()}
+  else if(t.id=='skipMode'){skipMode=!skipMode;render()}
   else if(d.y){year+= +d.y;load()}
   else if(d.m){const[y,m]=month.split('-').map(Number),n=new Date(y,m-1+ +d.m,1);
     month=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');load()}

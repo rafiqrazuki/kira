@@ -78,7 +78,7 @@
   }
 
   function emptyDoc() {
-    return { v: 1, next: 1, accounts: [], balances: [], txns: [], budgets: {}, bills: [], paid: {}, plan: {} };
+    return { v: 1, next: 1, accounts: [], balances: [], txns: [], budgets: {}, bills: [], paid: {}, skip: {}, plan: {} };
   }
 
   /** Check a loaded file or stored document has Kira's shape; returns it with the id counter made safe. */
@@ -191,27 +191,43 @@
     const id = intId(billId);
     doc.bills = doc.bills.filter(b => b.id !== id);
     delete doc.paid[id];
+    if (doc.skip) delete doc.skip[id];
+  }
+
+  // doc.paid and doc.skip each keep, per commitment, a sorted list of months like "2026-11"
+  function setMonth(doc, key, billId, ym, on) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(ym))) throw new Error("Month must look like 2026-11.");
+    const id = intId(billId), map = doc[key] || (doc[key] = {});   // documents saved before skip existed have no doc.skip
+    if (!doc.bills.some(b => b.id === id)) throw new Error("That commitment no longer exists.");
+    const months = (map[id] || []).filter(m => m !== ym);
+    if (on) months.push(ym);
+    if (months.length) map[id] = months.sort();
+    else delete map[id];
   }
 
   function setPaid(doc, billId, ym, paid) {
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(ym))) throw new Error("Month must look like 2026-11.");
-    const id = intId(billId);
-    if (!doc.bills.some(b => b.id === id)) throw new Error("That commitment no longer exists.");
-    const months = (doc.paid[id] || []).filter(m => m !== ym);
-    if (paid) months.push(ym);
-    if (months.length) doc.paid[id] = months.sort();
-    else delete doc.paid[id];
+    setMonth(doc, "paid", billId, ym, paid);
   }
 
-  /** Every commitment with its 12 paid ticks for one year, and the monthly total. */
+  /** A skipped month needs no payment: a yearly bill outside its month, the black cell in the source spreadsheet. */
+  function setSkip(doc, billId, ym, skip) {
+    setMonth(doc, "skip", billId, ym, skip);
+  }
+
+  /** Every commitment with its 12 paid ticks and skipped months for one year, and what each month comes to. */
   function bills(doc, year) {
-    const rows = doc.bills.slice().sort((a, b) => a.id - b.id).map(b => {
-      const ticked = new Set((doc.paid[b.id] || []).filter(m => m.startsWith(`${year}-`)).map(m => +m.slice(5)));
-      return { ...b, paid: Array.from({ length: 12 }, (_, i) => ticked.has(i + 1)) };
+    const inYear = list => new Set((list || []).filter(m => m.startsWith(`${year}-`)).map(m => +m.slice(5)));
+    const twelve = set => Array.from({ length: 12 }, (_, i) => set.has(i + 1));
+    const rows = doc.bills.slice().sort((a, b) => a.id - b.id).map(b =>
+      ({ ...b, paid: twelve(inYear(doc.paid[b.id])), skip: twelve(inYear((doc.skip || {})[b.id])) }));
+    // a skipped month counts in neither figure, even when it carries a tick
+    const months = Array.from({ length: 12 }, (_, i) => {
+      const due = rows.filter(r => !r.skip[i]), total = r2(sum(due.map(r => r.amount)));
+      const paid = r2(sum(due.filter(r => r.paid[i]).map(r => r.amount)));
+      return { total, paid, left: r2(total - paid) };
     });
-    // shortcut: every bill counts in the monthly total, yearly ones too (as in the source
-    // spreadsheet). Add a frequency field if a true "still to pay this month" figure is wanted.
-    return { year, rows, total: r2(sum(rows.map(r => r.amount))) };
+    // total is the whole list, yearly bills too (as in the source spreadsheet); months has the true figures
+    return { year, rows, months, total: r2(sum(rows.map(r => r.amount))) };
   }
 
   function getPlan(doc) {
@@ -462,6 +478,7 @@
       else if (path === "/api/bill") addBill(doc, b.grp, b.name, b.amount, b.detail, b.ref, b.ends);
       else if (path.startsWith("/api/bill/")) updateBill(doc, id(), b.amount);
       else if (path === "/api/paid") setPaid(doc, b.bill_id, b.ym, b.paid);
+      else if (path === "/api/skip") setSkip(doc, b.bill_id, b.ym, b.skip);
       else throw new Error("not found");
     } else if (method === "DELETE") {
       const drop = { account: deleteAccount, txn: deleteTxn, bill: deleteBill }[path.split("/")[2]];
@@ -472,7 +489,7 @@
 
   const Kira = { ASSET_TYPES, DEBT_TYPES, EXPENSE_CATS, INCOME_CATS, EPF_TARGETS, PLAN_DEFAULTS,
     today, num, iso, emptyDoc, fromFile, addAccount, updateAccount, addBalance, deleteAccount, addTxn,
-    setTxnCat, takeIn, deleteTxn, setBudget, addBill, updateBill, deleteBill, setPaid, bills, getPlan, setPlan,
+    setTxnCat, takeIn, deleteTxn, setBudget, addBill, updateBill, deleteBill, setPaid, setSkip, bills, getPlan, setPlan,
     latestBalances, netWorthHistory, monthSummary, avgMonthlySpend, payoff, project, zakat, taxOn,
     incomeTax, state, apply };
   if (typeof module !== "undefined" && module.exports) module.exports = Kira;

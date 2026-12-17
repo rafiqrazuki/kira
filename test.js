@@ -80,8 +80,20 @@ K.setPaid(doc, u, "2026-03", false);
 K.setPaid(doc, u, "2025-12", true);                              // another year stays out
 const bl = K.bills(doc, 2026);
 eq([bl.total, bl.rows.map(x => x.paid.filter(Boolean).length)], [1996.75, [1, 0]]);
+// a skipped month (the black cell in the spreadsheet) is left out of that month's sums, tick or no tick
+K.setSkip(doc, v, "2026-02", true);
+K.setPaid(doc, v, "2026-02", true);
+const bm = K.bills(doc, 2026);
+eq([bm.months[0], bm.months[1], bm.rows[1].skip[1], bm.total],
+  [{ total: 1996.75, paid: 151.75, left: 1845 }, { total: 151.75, paid: 0, left: 151.75 }, true, 1996.75]);
+K.setSkip(doc, v, "2026-02", false);
+K.setPaid(doc, v, "2026-02", false);
+K.setSkip(doc, u, "2026-05", true);
 K.deleteBill(doc, u);
-eq(doc.paid, {});
+eq([doc.paid, doc.skip], [{}, {}]);
+const old = K.emptyDoc(); delete old.skip;                         // a document saved before skip existed
+K.setSkip(old, K.addBill(old, "Utility", "Coway", 94), "2026-02", true);
+eq(K.bills(old, 2026).months[1].total, 0);
 assert.throws(() => K.setPaid(doc, v, "2026-13", true), /Month/);
 
 // the page's calls, and files
