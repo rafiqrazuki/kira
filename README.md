@@ -46,20 +46,21 @@ nothing else, and making a new key switches the old one off.
 Set up once:
 
 1. In the Supabase project, open the SQL editor, paste `capture.sql` and run it.
-2. In Kira, open Your data and press Make a capture key. Three values appear: Address, apikey
-   and Capture key.
-3. On the iPhone, open Shortcuts > Automation > New Automation > Transaction. Tick the cards to
-   watch, choose Run Immediately, then New Blank Automation.
+2. In Kira, open Your data and press Make a capture key. Two values appear, each with a Copy
+   button: Address and Capture key.
+3. On the iPhone, open Shortcuts > Automation > + > Transaction (named Wallet on iOS 26 and
+   later). Tick the cards to watch, choose Run Immediately, switch Notify When Run off, tap Next,
+   then New Blank Automation (Create New Shortcut on newer iOS).
 4. Add the action Get Contents of URL and set:
    - URL: the Address from Kira
    - Method: POST
-   - Headers: `apikey` = the apikey from Kira
    - Request Body: JSON, with four text fields
      - `p_token` = the Capture key
      - `p_amount` = Shortcut Input > Amount
      - `p_merchant` = Shortcut Input > Merchant
-     - `p_card` = Shortcut Input > Card or Pass
-5. Pay with Apple Pay, then open Kira. A message says the payment was added.
+     - `p_card` = Shortcut Input > Card
+5. In Settings > Apps > Wallet, leave Mobile Data on, or the automation fails away from Wi-Fi.
+6. Pay with Apple Pay, then open Kira. A message says the payment was added.
 
 Quick Log, for payments Wallet does not see: make a normal shortcut with two Ask for Input
 actions (amount, then shop) and the same Get Contents of URL action, with `p_amount` and
