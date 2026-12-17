@@ -108,6 +108,9 @@ main a{color:var(--ink);font-weight:500}
 .hero .fig small,.hero .stats,.hero .mut{color:rgba(255,255,255,.82)}
 .hero .stats b,.hero .pos{color:#fff}.hero .neg,.hero .stats b.neg{color:#FFD6D6}
 .hero .bar{background:rgba(255,255,255,.28)}.hero .bar i,.hero .bar i.over{background:#fff}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tile{display:block;background:var(--panel);border-radius:20px;padding:16px;color:var(--ink);text-decoration:none;font-size:14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.tile b{display:block;font:700 20px/1.2 var(--sans);letter-spacing:-.02em;margin:6px 0 4px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px 18px;margin-bottom:12px}
 #login{position:fixed;inset:0;z-index:20;background:var(--paper);display:grid;place-items:center;padding:16px;overflow:auto}
 #login form{width:min(380px,100%);grid-template-columns:1fr}
@@ -132,6 +135,7 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 }
 </style></head><body><div class="app">
 <nav aria-label="Sections"><div class="brand">($..$)<span>Your money, counted in ringgit</span></div>
+<a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Dashboard</a>
 <a href="#overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v13a2 2 0 0 0 2 2h15V7"/><path d="M16 13.5h.01"/></svg>Net worth</a>
 <a href="#bills"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>Commitments</a>
 <a href="#budget"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9h9a9 9 0 1 1-9-9z"/><path d="M16 3.5A9 9 0 0 1 20.5 8H16z"/></svg>Budget</a>
@@ -141,6 +145,13 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 <a href="#zakat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5l-7.5-7.3a4.8 4.8 0 0 1 6.8-6.8l.7.7.7-.7a4.8 4.8 0 0 1 6.8 6.8z"/></svg><span>Zakat<span class="hm"> and tax</span></span></a>
 <a href="#me"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Your data</a></nav>
 <main>
+
+<section id="home">
+<h1>Dashboard</h1>
+<div class="fig" id="hNw"></div>
+<p id="hLine"></p>
+<div class="tiles" id="hTiles"></div>
+</section>
 
 <section id="overview">
 <h1>Net worth</h1>
@@ -349,7 +360,7 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 // lay each page out as cards: a new card at every h2, and a leading figure becomes the red balance card
 $$('main section,#dBody').forEach(s=>{let box;[...s.children].forEach(el=>{
-  if(el.matches('h1,.forms,#dBody,#dEmpty')||(!box&&el.matches('.month')))return box=null;
+  if(el.matches('h1,.forms,.tiles,#dBody,#dEmpty')||(!box&&el.matches('.month')))return box=null;
   if(!box||el.matches('h2')){box=document.createElement('div');box.className=el.matches('.fig,.stats')?'card hero':'card';el.before(box)}
   box.append(el)})});
 const nf=(n,d=0)=>Math.abs(n).toLocaleString('en-MY',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -409,6 +420,23 @@ function line(sel,labels,sets,prefix=''){
       plugins:{legend:{display:sets.length>1,position:'bottom',labels:{boxWidth:20,boxHeight:2}},
         tooltip:{callbacks:{title:t=>prefix+t[0].label,label:c=>c.dataset.label+': '+rm(c.parsed.y)}}},
       scales:{x:{grid:{display:false},ticks:{maxTicksLimit:9}},y:{border:{display:false},grid:{color:css('--line')},ticks:{callback:short,maxTicksLimit:6}}}}})}
+
+// the dashboard always shows this month, whatever month the Commitments and Budget pages are turned to
+function rHome(){
+  const N=Kira.state(DOC),mi=+N.budget.month.slice(5)-1,m=N.bills.months[mi],b=N.budget,f=N.fund,r=N.retire,d=N.debt.base,h=N.history;
+  $('#hNw').innerHTML=(N.net_worth<0?'−':'')+'<small>RM</small>'+nf(N.net_worth)+'<small class="after">net worth</small>';
+  const up=h.length>1?h.at(-1).net_worth-h.at(-2).net_worth:0;
+  $('#hLine').textContent=`You own ${rm(N.assets)} and owe ${rm(N.debts)}.`+(up?` ${up<0?'Down':'Up'} ${rm(Math.abs(up))} since ${h.at(-2).date}.`:'');
+  const due=N.bills.rows.filter(x=>!x.skip[mi]),paid=due.filter(x=>x.paid[mi]).length;
+  const tile=(to,label,big,sub,cls='')=>`<a class="tile" href="#${to}"><span class="mut">${label}</span><b class="${cls}">${big}</b>${sub}</a>`;
+  $('#hTiles').innerHTML=
+    tile('bills','Commitments, '+MON[mi],rm(m.left,2),due.length?`still to pay. ${paid} of ${due.length} paid, ${rm(m.total,2)} in all.`:'Nothing due this month.',due.length&&!m.left?'pos':'')
+    +tile('budget','Budget, '+MON[mi],rm(b.spent),b.income?`spent. ${rm(b.income-b.spent)} left of ${rm(b.income)} that came in.`:'spent. No income recorded this month.',b.income&&b.spent>b.income?'neg':'')
+    +tile('debts','Debts',rm(N.debts),!(N.debts>0)?'Nothing owed.':d.months==null?'owed. A payment is too low to clear it.':`owed. Debt-free in ${span(d.months)}.`)
+    +tile('fund','Emergency fund',f.monthly?(f.fund/f.monthly).toFixed(1)+' months':rm(f.fund),f.monthly?`covered. Target is ${pl(f.months,'month')}.`:'set aside. Add your monthly spending to see how long it lasts.',f.monthly&&f.fund>=f.target?'pos':'')
+    +tile('retire','Retirement at '+N.plan.retire_age,rm(r.at_retire),r.runs_out?`It runs out at age ${r.runs_out}.`:`It lasts past ${N.plan.end_age}.`,r.runs_out?'neg':'')
+    +tile('zakat','Zakat and tax',rm(N.zakat.total+N.tax.tax),`for the year. Zakat ${rm(N.zakat.total)}, income tax ${rm(N.tax.tax)}.`);
+}
 
 function rOverview(){
   const acc=S.accounts;
@@ -554,11 +582,11 @@ function rZakat(){
 function render(){
   const a=document.activeElement,k=a?.dataset?.k,v=a?.value;
   $$('[data-plan]').forEach(e=>{if(e!==a){const x=S.plan[e.dataset.plan];e.value=x==null||(e.dataset.blank!=null&&!x)?'':x}});
-  rOverview();rBills();rBudget();rDebts();rFund();rRetire();rZakat();
+  rHome();rOverview();rBills();rBudget();rDebts();rFund();rRetire();rZakat();
   if(k){const e=$(`[data-k="${k}"]`);if(e){e.focus();e.value=v}}   // table rows were rebuilt: keep the cursor where it was
 }
 function show(){
-  let t=(location.hash||'#overview').slice(1);if(!document.getElementById(t))t='overview';
+  let t=(location.hash||'#home').slice(1);if(!document.getElementById(t))t='home';
   $$('main>section').forEach(s=>s.hidden=s.id!==t);
   $$('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+t?'page':'false'));
   if(S)render();window.scrollTo(0,0)}
