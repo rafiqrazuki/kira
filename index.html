@@ -234,11 +234,13 @@ dialog{margin:auto auto 0;max-width:100%;border-radius:24px 24px 0 0;padding-bot
 <ul class="legend" id="txLegend"></ul>
 <h2>Cards</h2>
 <ul class="cats" id="bCards"></ul>
-<details><summary>Add a card</summary>
+<details><summary>Add or change a card</summary>
 <form id="fCard">
 <label>Name<input name="name" required placeholder="e.g. Maybank Visa"></label>
 <label>Type<select name="type"></select></label>
 <label>Limit (RM)<input name="limit" type="number" step="1" min="0" placeholder="optional"></label>
+<label>Statement day of the month<input name="stmt" type="number" step="1" min="1" max="31" placeholder="optional, 1 to 31"></label>
+<label>Payment due day of the month<input name="due" type="number" step="1" min="1" max="31" placeholder="optional, 1 to 31"></label>
 <button>Save card</button></form></details>
 <h2>Entries</h2>
 <div class="seg" id="txKind" role="group" aria-label="Show"><button type="button" data-txk="all">All</button><button type="button" data-txk="out">Expenses</button><button type="button" data-txk="in">Income</button></div>
@@ -581,7 +583,9 @@ function rTx(){
   $('#bCards').innerHTML=b.cards.map(c=>{const over=c.limit&&c.spent>c.limit;
     return `<li><div class="row"><span>${esc(c.card)}</span><span class="${over?'neg':''}">${rm(c.spent,2)}${c.limit?' of '+rm(c.limit):''}</span></div>
       ${c.limit?`<div class="bar"><i class="${over?'over':''}" style="width:${Math.min(100,c.spent/c.limit*100)}%"></i></div>`:''}
-      <div class="row mut"><span>${c.id?esc(c.type):'Not a saved card'}</span>${c.id?`<button class="x" data-delcard="${c.id}" aria-label="Delete ${esc(c.card)}">Delete</button>`:''}</div></li>`}).join('')
+      <div class="row mut"><span>${c.id?[esc(c.type),c.stmt&&`${rm(c.cycle,2)} since statement day, the ${nth(c.stmt)}`,
+        c.due&&`due ${nth(c.due)}, ${c.due_in?'in '+pl(c.due_in,'day'):'today'}`].filter(Boolean).join(' · '):'Not a saved card'}</span>
+      ${c.id?`<span><button class="x" data-editcard="${c.id}" aria-label="Change ${esc(c.card)}">Change</button> <button class="x" data-delcard="${c.id}" aria-label="Delete ${esc(c.card)}">Delete</button></span>`:''}</div></li>`}).join('')
     ||'<li class="mut">No cards yet. Add the ones you pay with.</li>';
   $('#cardList').innerHTML=[...new Set([...DOC.cards.map(c=>c.name),...DOC.txns.map(t=>t.card)].filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('');
   $$('#txKind button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.txk==txKind));
@@ -709,6 +713,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   else if(d.kind)openAdd(d.kind,true)
   else if(d.cat){addCat=d.cat;$$('#aCats button').forEach(x=>x.setAttribute('aria-pressed',x===t))}
   else if(d.paid){const i=$('#fTx [name=card]');i.value=t.getAttribute('aria-pressed')=='true'?'':d.paid;paidChips()}
+  else if(d.editcard){const c=DOC.cards.find(x=>x.id==d.editcard),f=$('#fCard');   // saving the same name changes the card
+    for(const k of ['name','type','limit','stmt','due'])f.elements[k].value=c[k]??'';f.parentNode.open=true;f.elements.limit.focus()}
   else if(d.delcard){if(confirm('Delete this card? Entries paid with it stay.')){await api('DELETE','/api/card/'+d.delcard);load()}}
   else if(d.close!=null)$('#add').close()
   else if(d.txk){txKind=d.txk;rTx()}

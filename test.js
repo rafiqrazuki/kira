@@ -140,7 +140,6 @@ assert.throws(() => K.addBill(t, "x", "y", 1, "", "", "", 32), /out of range/);
 const kd = K.emptyDoc();
 K.apply(kd, "POST", "/api/card", { name: " Maybank Visa ", type: "Credit card", limit: "5000" });
 const tng = K.addCard(kd, "TnG", "E-wallet");
-assert.throws(() => K.addCard(kd, "maybank visa"), /already saved/);
 assert.throws(() => K.addCard(kd, " "), /name/);
 K.addTxn(kd, "out", "Makan", 40, "2026-03-05", "", "MAYBANK VISA");
 K.addTxn(kd, "out", "Makan", 10, "2026-03-06", "", "Maybank Visa");
@@ -154,5 +153,18 @@ eq([kd.cards.length, kd.txns.length], [1, 3]);
 const older = JSON.parse(JSON.stringify(kd)); delete older.cards;       // a copy saved before cards existed
 eq(K.fromFile(older).cards, []);
 eq(K.fromFile(JSON.parse(JSON.stringify(kd))).next, kd.next);
+
+// statement and due day: saving the same name changes the card; the statement takes what came after its last day
+K.apply(kd, "POST", "/api/card", { name: "maybank visa", type: "Credit card", limit: 5000, stmt: "5", due: 25 });
+eq([kd.cards.length, kd.cards[0].id], [1, 1]);
+for (const [d, amt] of [["2026-04-05", 20], ["2026-04-06", 30], ["2026-04-10", 5], ["2026-04-12", 8]]) {
+  K.addTxn(kd, "out", "Makan", amt, d, "", "Maybank Visa");
+}
+eq(K.monthSummary(kd, "2026-04", day).cards[0],                    // today is 10 April: 30 + 5 since the 5th
+  { id: 1, card: "maybank visa", type: "Credit card", limit: 5000, spent: 63, stmt: 5, cycle: 35, due: 25, due_in: 15 });
+K.addCard(kd, "Maybank Visa", "Credit card", 0, 15, 3);            // statement still open since 15 March, due day gone by
+const mv = K.monthSummary(kd, "2026-04", day).cards[0];
+eq([mv.limit, mv.cycle, mv.due_in], [0, 55, 23]);                  // next due day is 3 May
+assert.throws(() => K.addCard(kd, "X", "Cash", 0, 32), /out of range/);
 
 console.log("test ok: net worth, budget, emergency fund, debts, retirement, zakat, tax, commitments, type to add, pace, due days, cards, files");

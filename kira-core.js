@@ -131,16 +131,21 @@
   }
 
   /** A saved card: what you pay with. An entry is tied to it by name, so the name typed on an entry,
-   *  or sent by the phone, only has to match it (capitals do not matter). limit is optional. */
-  function addCard(doc, name, type, limit) {
+   *  or sent by the phone, only has to match it (capitals do not matter). limit, stmt (the day of the month
+   *  the statement closes) and due (the day the bill is due) are optional. Saving a name already there
+   *  changes that card. */
+  function addCard(doc, name, type, limit, stmt, due) {
     name = clean(name);
     if (!name) throw new Error("Give the card a name.");
     doc.cards = doc.cards || [];
-    if (doc.cards.some(c => c.name.toLowerCase() === name.toLowerCase())) throw new Error("That card is already saved.");
-    const c = { id: doc.next++, name, type: CARD_TYPES.includes(type) ? type : CARD_TYPES[0] };
+    const c = { name, type: CARD_TYPES.includes(type) ? type : CARD_TYPES[0] };
     if (limit) c.limit = num(limit, 0);
-    doc.cards.push(c);
-    return c.id;
+    if (stmt) c.stmt = Math.trunc(num(stmt, 1, 31));
+    if (due) c.due = Math.trunc(num(due, 1, 31));
+    const i = doc.cards.findIndex(x => x.name.toLowerCase() === name.toLowerCase());
+    if (i < 0) return doc.cards.push({ id: doc.next++, ...c }), doc.next - 1;
+    doc.cards[i] = { id: doc.cards[i].id, ...c };
+    return doc.cards[i].id;
   }
 
   /** Entries paid with the card keep its name. */
@@ -376,8 +381,28 @@
     });
   }
 
+  /** A saved card as the page shows it: the month's spending, and from today's date, what was spent since
+   *  the last statement closed (cycle: after that day, up to today) and the days until the next due day
+   *  (due_in). A day past the end of a month means its last day. */
+  function cardRow(doc, c, spent, todayIso) {
+    const [y, m, d] = todayIso.split("-").map(Number), now = Date.UTC(y, m - 1, d);
+    const at = (k, day) => Date.UTC(y, m - 1 + k, Math.min(day, new Date(Date.UTC(y, m + k, 0)).getUTCDate()));
+    const r = { id: c.id, card: c.name, type: c.type, limit: c.limit || 0, spent };
+    if (c.stmt) {
+      const from = new Date(at(at(0, c.stmt) < now ? 0 : -1, c.stmt)).toISOString().slice(0, 10);
+      r.stmt = c.stmt;
+      r.cycle = r2(sum(doc.txns.filter(t => t.kind === "out" && (t.card || "").toLowerCase() === c.name.toLowerCase()
+        && t.as_of > from && t.as_of <= todayIso).map(t => t.amount)));
+    }
+    if (c.due) {
+      r.due = c.due;
+      r.due_in = Math.round(((at(0, c.due) >= now ? at(0, c.due) : at(1, c.due)) - now) / 864e5);
+    }
+    return r;
+  }
+
   /** Money in, money out and spending per category for one month (YYYY-MM). */
-  function monthSummary(doc, ym) {
+  function monthSummary(doc, ym, todayIso) {
     const txns = doc.txns.filter(t => t.as_of.slice(0, 7) === ym)
       .sort((a, b) => cmp(b.as_of, a.as_of) || b.id - a.id)
       .map(t => ({ id: t.id, as_of: t.as_of, kind: t.kind, category: t.category, amount: t.amount, note: t.note,
@@ -396,7 +421,7 @@
       .map(c => ({ category: c, spent: spent[c] || 0, budget: limits[c] || 0 }));
     return { month: ym, txns, cats,
       // saved cards first, each with its month's spending, then names that only appear on entries
-      cards: [...saved.map(c => ({ id: c.id, card: c.name, type: c.type, limit: c.limit || 0, spent: byCard[c.name] || 0 })),
+      cards: [...saved.map(c => cardRow(doc, c, byCard[c.name] || 0, todayIso || today())),
         ...Object.entries(byCard).filter(([n]) => !saved.some(c => c.name === n))
           .sort((a, b) => b[1] - a[1]).map(([card, spent]) => ({ card, spent }))],
       income: r2(sum(txns.filter(t => t.kind === "in").map(t => t.amount))),
@@ -565,7 +590,7 @@
     return { accounts, net_worth: r2(assets - debts), assets, debts, allocation: alloc,
       history: netWorthHistory(doc), asset_types: ASSET_TYPES, debt_types: DEBT_TYPES,
       expense_cats: EXPENSE_CATS, income_cats: INCOME_CATS, card_types: CARD_TYPES,
-      budget: monthSummary(doc, month), pace: pace(doc, month, td), bills: bills(doc, year), due: dueStatus(doc, td),
+      budget: monthSummary(doc, month, td), pace: pace(doc, month, td), bills: bills(doc, year), due: dueStatus(doc, td),
       debt: { base, plan: payoff(loans, plan.debt_extra) },
       zakat: zk, tax, year_pay: yearPay,
       fund: { fund, avg, monthly, months: plan.efund_months, target: r2(monthly * plan.efund_months) },
@@ -585,7 +610,7 @@
       else if (path === "/api/balance") addBalance(doc, b.account_id, b.amount, b.as_of);
       else if (path === "/api/txn") addTxn(doc, b.kind, b.category, b.amount, b.as_of, b.note, b.card);
       else if (path.startsWith("/api/txn/")) setTxnCat(doc, id(), b.category);
-      else if (path === "/api/card") addCard(doc, b.name, b.type, b.limit);
+      else if (path === "/api/card") addCard(doc, b.name, b.type, b.limit, b.stmt, b.due);
       else if (path === "/api/inbox") takeIn(doc, b.rows);
       else if (path === "/api/budget") setBudget(doc, b.category, b.amount);
       else if (path === "/api/plan") setPlan(doc, b);
