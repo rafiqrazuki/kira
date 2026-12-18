@@ -160,6 +160,49 @@
     }
   }
 
+  // Type to add: words that point to a spending category. The first row that matches wins.
+  const CAT_WORDS = [
+    ["Makan", /\b(nasi|makan|lunch|dinner|breakfast|sarapan|kopi|coffee|teh|roti|mamak|kfc|mcd|mcdonald\w*|pizza|burger|ayam|mee|kuih|minum|tapau|restoran|restaurant|cafe|sushi|tealive|zus|starbucks|grab ?food|foodpanda)\b/],
+    ["Groceries", /\b(grocer\w*|pasar|market|lotus|tesco|aeon|mydin|giant|econsave|speedmart|kk mart|barang dapur)\b/],
+    ["Petrol & toll", /\b(petrol|minyak|ron ?9[57]|diesel|toll?|shell|petronas|caltex|bhp|parking|parkir)\b/],
+    ["Transport", /\b(grab|taxi|teksi|lrt|mrt|ktm|bus|bas|train|tren|flight|airasia|rapid|ets)\b/],
+    ["Utilities", /\b(tnb|elektrik|electric\w*|bil air|bil api|water|syabas|indah water|iwk|gas)\b/],
+    ["Phone & internet", /\b(unifi|maxis|celcom|digi|umobile|u mobile|internet|wifi|top ?up|reload|prepaid|postpaid)\b/],
+    ["Housing", /\b(sewa|rent|rumah|maintenance|cukai)\b/],
+    ["Insurance & takaful", /\b(insurans|insurance|takaful|prudential|aia|etiqa|great eastern)\b/],
+    ["Family & parents", /\b(mak|ayah|abah|ibu|parents|family|keluarga)\b/],
+    ["Children & school", /\b(sekolah|school|tuition|tuisyen|yuran|anak|kids|taska|tadika|nursery|pampers)\b/],
+    ["Zakat & sedekah", /\b(zakat|sedekah|derma|infaq|wakaf|masjid|surau)\b/],
+    ["Health", /\b(klinik|clinic|hospital|ubat|farmasi|pharmacy|guardian|watsons|dental|doktor|doctor|gym)\b/],
+    ["Shopping", /\b(baju|kasut|shopee|lazada|tiktok|uniqlo|shopping|mr diy|ikea)\b/],
+    ["Holidays & fun", /\b(movie|wayang|cinema|gsc|tgv|hotel|holiday|cuti|netflix|spotify|game|karaoke|tiket|ticket)\b/],
+    ["Loan payments", /\b(loan|pinjaman|ansuran|instal?lment|ptptn|credit card)\b/],
+  ];
+
+  /** Type to add: one typed line such as "nasi lemak 5 pakai tng" becomes an amount, a category, a note
+   *  and what it was paid with. The amount is the number written with RM, else the last number standing alone
+   *  (0 when there is none). A note typed before keeps the category it was last given. */
+  function readLine(doc, text) {
+    let s = clean(text).replace(/(\d),(?=\d{3}(\D|$))/g, "$1"), amount = 0, card = "";
+    const nums = [...s.matchAll(/(?:^|\s)(rm\s?)?(\d+(?:[.,]\d{1,2})?)(?:\s?(?:ringgit|rm))?(?=\s|$)/gi)];
+    const hit = nums.find(n => n[1]) || nums[nums.length - 1];
+    if (hit) {
+      amount = Number(hit[2].replace(",", "."));
+      s = `${s.slice(0, hit.index)} ${s.slice(hit.index + hit[0].length)}`.replace(/\s+/g, " ").trim();
+    }
+    const pay = /(?:^|\s)(?:pakai|guna|via|using|paid with)\s+(.+)$/i.exec(s);
+    if (pay) {
+      card = pay[1].trim();
+      card = doc.txns.map(t => t.card).find(c => c && c.toLowerCase() === card.toLowerCase()) || card;
+      s = s.slice(0, pay.index).trim();
+    }
+    const key = s.toLowerCase();
+    const seen = key && doc.txns.filter(t => t.kind === "out" && t.note.toLowerCase() === key)
+      .sort((a, b) => b.id - a.id)[0];
+    const word = CAT_WORDS.find(([, re]) => re.test(key));
+    return { amount, category: seen ? seen.category : word ? word[0] : "Others", note: s, card };
+  }
+
   function deleteTxn(doc, txnId) {
     const id = intId(txnId);
     doc.txns = doc.txns.filter(t => t.id !== id);
@@ -173,18 +216,25 @@
     else delete doc.budgets[category];
   }
 
-  function addBill(doc, grp, name, amount, detail, ref, ends) {
+  /** due = the day of the month it must be paid by, 1 to 31; optional. */
+  function addBill(doc, grp, name, amount, detail, ref, ends, due) {
     if (!clean(name)) throw new Error("Give the commitment a name.");
     const b = { grp: clean(grp) || "Other", name: clean(name), detail: clean(detail), ref: clean(ref),
       ends: clean(ends), amount: num(amount || 0, 0) };
+    if (due) b.due = Math.trunc(num(due, 1, 31));
     const id = doc.next++;
     doc.bills.push({ id, ...b });
     return id;
   }
 
-  function updateBill(doc, billId, amount) {
-    const b = doc.bills.find(x => x.id === intId(billId)), v = num(amount || 0, 0);
-    if (b) b.amount = v;
+  /** Edit a commitment's amount or its due day. A blank or 0 due day removes it. */
+  function updateBill(doc, billId, patch) {
+    const b = doc.bills.find(x => x.id === intId(billId));
+    const amount = "amount" in patch ? num(patch.amount || 0, 0) : null;
+    const due = patch.due ? Math.trunc(num(patch.due, 1, 31)) : 0;
+    if (!b) return;
+    if (amount !== null) b.amount = amount;
+    if ("due" in patch) { if (due) b.due = due; else delete b.due; }
   }
 
   function deleteBill(doc, billId) {
@@ -228,6 +278,26 @@
     });
     // total is the whole list, yearly bills too (as in the source spreadsheet); months has the true figures
     return { year, rows, months, total: r2(sum(rows.map(r => r.amount))) };
+  }
+
+  /** Commitments with a due day and no tick. days = how many days until each is due this month (below 0 =
+   *  overdue). overdue and soon count them; soon is due within 7 days, the first days of next month included.
+   *  A due day past the end of a short month means its last day. */
+  function dueStatus(doc, todayIso) {
+    const [y, m, d] = (todayIso || today()).split("-").map(Number), days = {};
+    let overdue = 0, soon = 0;
+    for (const k of [0, 1]) {
+      const first = new Date(Date.UTC(y, m - 1 + k, 1)), fy = first.getUTCFullYear(), fm = first.getUTCMonth();
+      const ym = `${fy}-${pad(fm + 1)}`, len = new Date(Date.UTC(fy, fm + 1, 0)).getUTCDate();
+      for (const b of doc.bills) {
+        if (!b.due || (doc.paid[b.id] || []).includes(ym) || ((doc.skip || {})[b.id] || []).includes(ym)) continue;
+        const left = Math.round((Date.UTC(fy, fm, Math.min(b.due, len)) - Date.UTC(y, m - 1, d)) / 864e5);
+        if (!k) days[b.id] = left;
+        if (left < 0) overdue++;
+        else if (left <= 7) soon++;
+      }
+    }
+    return { overdue, soon, days };
   }
 
   function getPlan(doc) {
@@ -305,6 +375,23 @@
       cards: Object.entries(byCard).sort((a, b) => b[1] - a[1]).map(([card, spent]) => ({ card, spent })),
       income: r2(sum(txns.filter(t => t.kind === "in").map(t => t.amount))),
       spent: r2(sum(Object.values(spent))) };
+  }
+
+  /** Spending pace: the running total spent by each day of a month (now), beside the month before it (last).
+   *  The month in progress stops at today, and a month still to come is empty. */
+  function pace(doc, ym, todayIso) {
+    const td = todayIso || today(), cur = td.slice(0, 7), [y, m] = ym.split("-").map(Number);
+    const run = (yy, mm, upTo) => {
+      const month = `${yy}-${pad(mm)}`, per = Array(new Date(Date.UTC(yy, mm, 0)).getUTCDate()).fill(0);
+      for (const t of doc.txns) if (t.kind === "out" && t.as_of.slice(0, 7) === month) per[+t.as_of.slice(8) - 1] += t.amount;
+      let tot = 0;
+      return per.slice(0, upTo).map(v => r2(tot += v));
+    };
+    const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const now = run(y, m, ym < cur ? days : ym === cur ? +td.slice(8) : 0);
+    const last = m === 1 ? run(y - 1, 12, 31) : run(y, m - 1, 31);
+    return { days, now, last, day: now.length, spent: now[now.length - 1] || 0,
+      last_by_day: last[Math.min(now.length, last.length) - 1] || 0 };
   }
 
   /** Average spending over the last 3 finished months that have entries; else this month so far. */
@@ -452,7 +539,7 @@
     return { accounts, net_worth: r2(assets - debts), assets, debts, allocation: alloc,
       history: netWorthHistory(doc), asset_types: ASSET_TYPES, debt_types: DEBT_TYPES,
       expense_cats: EXPENSE_CATS, income_cats: INCOME_CATS,
-      budget: monthSummary(doc, month), bills: bills(doc, year),
+      budget: monthSummary(doc, month), pace: pace(doc, month, td), bills: bills(doc, year), due: dueStatus(doc, td),
       debt: { base, plan: payoff(loans, plan.debt_extra) },
       zakat: zk, tax, year_pay: yearPay,
       fund: { fund, avg, monthly, months: plan.efund_months, target: r2(monthly * plan.efund_months) },
@@ -475,8 +562,8 @@
       else if (path === "/api/inbox") takeIn(doc, b.rows);
       else if (path === "/api/budget") setBudget(doc, b.category, b.amount);
       else if (path === "/api/plan") setPlan(doc, b);
-      else if (path === "/api/bill") addBill(doc, b.grp, b.name, b.amount, b.detail, b.ref, b.ends);
-      else if (path.startsWith("/api/bill/")) updateBill(doc, id(), b.amount);
+      else if (path === "/api/bill") addBill(doc, b.grp, b.name, b.amount, b.detail, b.ref, b.ends, b.due);
+      else if (path.startsWith("/api/bill/")) updateBill(doc, id(), b);
       else if (path === "/api/paid") setPaid(doc, b.bill_id, b.ym, b.paid);
       else if (path === "/api/skip") setSkip(doc, b.bill_id, b.ym, b.skip);
       else throw new Error("not found");
@@ -489,8 +576,8 @@
 
   const Kira = { ASSET_TYPES, DEBT_TYPES, EXPENSE_CATS, INCOME_CATS, EPF_TARGETS, PLAN_DEFAULTS,
     today, num, iso, emptyDoc, fromFile, addAccount, updateAccount, addBalance, deleteAccount, addTxn,
-    setTxnCat, takeIn, deleteTxn, setBudget, addBill, updateBill, deleteBill, setPaid, setSkip, bills, getPlan, setPlan,
-    latestBalances, netWorthHistory, monthSummary, avgMonthlySpend, payoff, project, zakat, taxOn,
+    setTxnCat, takeIn, readLine, deleteTxn, setBudget, addBill, updateBill, deleteBill, setPaid, setSkip, bills, dueStatus, getPlan, setPlan,
+    latestBalances, netWorthHistory, monthSummary, pace, avgMonthlySpend, payoff, project, zakat, taxOn,
     incomeTax, state, apply };
   if (typeof module !== "undefined" && module.exports) module.exports = Kira;
   else root.Kira = Kira;

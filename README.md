@@ -39,8 +39,8 @@ pass through Wallet, so log those with the Quick Log shortcut below or by hand.
 
 How it fits together: the Shortcut calls the database function `kira_capture` with a secret
 capture key. The payment waits in the table `kira_inbox`. The next time Kira is opened it files
-the payment under Budget and empties the inbox. A new shop goes under Others; change the category
-once in Budget and the next payment at that shop follows it. The key can add a payment and
+the payment under Transactions and empties the inbox. A new shop goes under Others; change the category
+once in Transactions and the next payment at that shop follows it. The key can add a payment and
 nothing else, and making a new key switches the old one off.
 
 Set up once:

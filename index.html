@@ -66,7 +66,18 @@ label.inline{max-width:280px;margin-bottom:14px}
 input,select{font:inherit;color:var(--ink);background:var(--fill);border:1px solid transparent;border-radius:12px;padding:10px 12px;width:100%;min-width:0}
 input.sm{width:92px;text-align:right;padding:6px 8px;border-radius:9px}
 select.cat{width:100%;max-width:220px;padding:6px 8px;border-radius:9px}
-#qAmt{max-width:280px;font-size:22px;font-weight:600}
+#aAmt{font-size:34px;font-weight:700;text-align:center;background:none;padding:8px 12px}
+/* Expense and Income buttons, and the line you can type an expense into */
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.acts>button{flex:1}
+.acts>button.ghost,#fRead input{background:var(--panel);box-shadow:0 0 0 1px var(--line)}
+#fRead{display:flex;gap:8px;flex:1 0 100%}#fRead button{flex:none}
+.seg{display:flex;gap:2px;background:var(--fill);border-radius:999px;padding:3px;margin:0 0 12px}
+.seg button{flex:1;background:none;color:var(--mut);padding:8px 10px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+dialog{border:0;border-radius:24px;padding:18px;background:var(--panel);color:var(--ink);width:min(520px,100%);max-height:92vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+#fTx{display:grid;gap:12px}#fTx .chips,#fTx .seg{margin:0}#fTx .row{align-items:center}
+.row h2{margin:0 0 12px}#txQ{margin:0 0 4px}#donutWrap{height:200px;margin-bottom:14px}
 .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:12px 0 0}.chips button{padding:14px 8px;border-radius:14px;font-size:14px}
 input[type=checkbox]{width:auto;accent-color:var(--ok);margin-right:8px}
 button{font:inherit;font-weight:600;cursor:pointer;border-radius:999px;border:0;background:var(--ink);color:var(--on);padding:11px 20px}
@@ -107,7 +118,7 @@ main a{color:var(--ink);font-weight:500}
 .hero .fig small,.hero .stats,.hero .mut{color:rgba(255,255,255,.82)}
 .hero .stats b,.hero .pos{color:#fff}.hero .neg,.hero .stats b.neg{color:#FFD6D6}
 .hero .bar{background:rgba(255,255,255,.28)}.hero .bar i,.hero .bar i.over{background:#fff}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:0 0 14px}
 .tile{display:block;background:var(--panel);border-radius:20px;padding:16px;color:var(--ink);text-decoration:none;font-size:14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
 .tile b{display:block;font:700 20px/1.2 var(--sans);letter-spacing:-.02em;margin-top:6px}
 #hPie .chart{height:200px;margin-bottom:14px}
@@ -131,11 +142,13 @@ h1{font-size:28px}
 input,select{font-size:16px}   /* below 16px, iPhone Safari zooms in on every tap */
 input.sm{width:78px}
 select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone */
+dialog{margin:auto auto 0;max-width:100%;border-radius:24px 24px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
 #msg{bottom:calc(84px + env(safe-area-inset-bottom))}
 }
 </style></head><body><div class="app">
 <nav aria-label="Sections"><div class="brand">($..$)<span>Your money, counted in ringgit</span></div>
 <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Dashboard</a>
+<a href="#tx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Transactions</a>
 <a href="#overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v13a2 2 0 0 0 2 2h15V7"/><path d="M16 13.5h.01"/></svg>Net worth</a>
 <a href="#bills"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>Commitments</a>
 <a href="#budget"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9h9a9 9 0 1 1-9-9z"/><path d="M16 3.5A9 9 0 0 1 20.5 8H16z"/></svg>Budget</a>
@@ -149,10 +162,13 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 <section id="home">
 <h1>Dashboard</h1>
 <div class="fig" id="hNw"></div>
-<div class="stats"><div><b id="hOwn"></b>own</div><div><b id="hOwe"></b>owe</div></div>
+<div class="stats"><div><b id="hIn"></b>in this month</div><div><b id="hOut"></b>out this month</div></div>
+<div class="acts"><button type="button" data-add="out">Expense</button><button type="button" class="ghost" data-add="in">Income</button>
+<form id="fRead"><input name="line" required placeholder="Or type it: nasi lemak 5 pakai tng" aria-label="Type what you spent, with the amount" autocomplete="off"><button>Add</button></form></div>
+<div class="tiles" id="hTiles"></div>
+<div class="card" id="hRecent"><div class="row"><h2>Recent</h2><a href="#tx">See all</a></div><ul class="cats" id="hRec"></ul></div>
 <div class="card" id="hPie"><p class="mut" id="hPieOf"></p><div class="chart"><canvas id="cPie" role="img"></canvas></div>
 <ul class="legend" id="hLegend"></ul></div>
-<div class="tiles" id="hTiles"></div>
 </section>
 
 <section id="overview">
@@ -188,7 +204,7 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 <h2>What to pay</h2>
 <div class="month"><button type="button" data-bm="-1" aria-label="Previous month">&lsaquo;</button>
 <b id="cMon"></b><button type="button" data-bm="1" aria-label="Next month">&rsaquo;</button></div>
-<p><button type="button" class="ghost" id="skipMode"></button> <span class="mut" id="skipNote"></span></p>
+<p><button type="button" class="ghost" id="skipMode"></button> <button type="button" class="ghost" id="dueMode"></button> <span class="mut" id="skipNote"></span></p>
 <div class="scroll"><table id="tBills"><thead></thead><tbody></tbody></table></div>
 <div class="forms">
 <form class="box" id="fBill"><h3>Add a commitment</h3>
@@ -198,40 +214,44 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 <label>Detail<input name="detail" placeholder="optional"></label>
 <label>Account or reference no.<input name="ref" placeholder="optional"></label>
 <label>Ends<input name="ends" placeholder="optional, e.g. Jan-2059"></label>
+<label>Due day of the month<input name="due" type="number" min="1" max="31" step="1" placeholder="optional, 1 to 31"></label>
 <button>Add commitment</button></form>
 </div>
 <h2>Summary by month</h2>
 <table id="tMon"><thead><tr><th>Month</th><th class="r">Commitment</th><th class="r">Paid</th><th class="r">To be paid</th></tr></thead><tbody></tbody></table>
 </section>
 
+<section id="tx">
+<h1>Transactions</h1>
+<div class="month"><button type="button" data-m="-1" aria-label="Previous month">&lsaquo;</button>
+<input type="month" class="mon" aria-label="Month"><button type="button" data-m="1" aria-label="Next month">&rsaquo;</button></div>
+<div class="stats"><div><b id="bIn"></b>in</div><div><b id="bOut"></b>out</div><div><b id="bLeft"></b>net</div></div>
+<div class="acts"><button type="button" data-add="out">Expense</button><button type="button" class="ghost" data-add="in">Income</button></div>
+<h2>Where it went</h2>
+<div class="chart" id="donutWrap"><canvas id="cDonut" role="img" aria-label="Share of spending in each category"></canvas></div>
+<ul class="legend" id="txLegend"></ul>
+<p class="mut" id="bCards" style="margin-top:12px"></p>
+<h2>Entries</h2>
+<div class="seg" id="txKind" role="group" aria-label="Show"><button type="button" data-txk="all">All</button><button type="button" data-txk="out">Expenses</button><button type="button" data-txk="in">Income</button></div>
+<input id="txQ" type="search" placeholder="Search" aria-label="Search entries">
+<table id="tTx"><tbody></tbody></table>
+</section>
+
 <section id="budget">
 <h1>Budget</h1>
 <div class="month"><button type="button" data-m="-1" aria-label="Previous month">&lsaquo;</button>
-<input type="month" id="bMonth" aria-label="Month"><button type="button" data-m="1" aria-label="Next month">&rsaquo;</button></div>
-<div class="stats"><div><b id="bIn"></b>came in</div><div><b id="bOut"></b>spent</div><div><b id="bLeft"></b>left over</div></div>
-<h2>Quick add</h2>
-<p class="mut">Type what you spent, then tap what it was for. It is saved with today's date.</p>
-<input id="qAmt" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="Amount spent (RM)" aria-label="Amount spent (RM)">
-<div class="chips" id="qCats"></div>
+<input type="month" class="mon" aria-label="Month"><button type="button" data-m="1" aria-label="Next month">&rsaquo;</button></div>
 <h2>Spending by category</h2>
 <ul class="cats" id="bCats"></ul>
-<p class="mut" id="bCards" style="margin-top:12px"></p>
+<h2>Spending pace</h2>
+<p id="bPace"></p>
+<div class="chart" id="paceWrap"><canvas id="cPace" role="img" aria-label="Spending so far this month beside last month"></canvas></div>
 <div class="forms">
-<form class="box" id="fTx"><h3>Add money in or out</h3>
-<label>Type<select name="kind"><option value="out">Spent</option><option value="in">Received</option></select></label>
-<label>Category<select name="category"></select></label>
-<label>Amount (RM)<input name="amount" type="number" step="0.01" min="0.01" required></label>
-<label>Date<input name="as_of" type="date"></label>
-<label class="wide">Note<input name="note" placeholder="optional"></label>
-<label class="wide">Paid with<input name="card" list="cardList" placeholder="optional, e.g. Maybank Visa"><datalist id="cardList"></datalist></label>
-<button>Add entry</button></form>
 <form class="box" id="fBud"><h3>Set a monthly budget</h3>
 <label class="wide">Category<select name="category"></select></label>
 <label class="wide">Limit a month (RM)<input name="amount" type="number" step="1" min="0" placeholder="0 removes the budget"></label>
 <button>Save budget</button></form>
 </div>
-<h2>Entries this month</h2>
-<table id="tTx"><tbody></tbody></table>
 </section>
 
 <section id="debts">
@@ -336,7 +356,7 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 <p>Replace everything in ($..$) with a downloaded copy, or with the file exported from the PC version.</p>
 <label class="inline">File to load<input type="file" id="upFile" accept=".json,application/json"></label>
 <h2>iPhone auto-capture</h2>
-<p>A Shortcut on your iPhone can send each Apple Pay payment here. It is filed under Budget the next time you open ($..$). The steps are in the README.</p>
+<p>A Shortcut on your iPhone can send each Apple Pay payment here. It is filed under Transactions the next time you open ($..$). The steps are in the README.</p>
 <div id="capBox" hidden>
 <label class="inline">Address<input id="capUrl" readonly></label>
 <p><button type="button" class="ghost" data-copy="capUrl">Copy address</button></p>
@@ -347,7 +367,17 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 <button class="ghost" id="capMake">Make a capture key</button>
 </section>
 
-</main></div><div id="msg" role="alert" hidden></div>
+</main></div>
+<dialog id="add" aria-labelledby="addT"><form id="fTx">
+<div class="row"><button type="button" class="x" data-close>Cancel</button><b id="addT"></b><button>Save</button></div>
+<div class="seg" role="group" aria-label="Type"><button type="button" data-kind="out">Expense</button><button type="button" data-kind="in">Income</button></div>
+<input id="aAmt" name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" required placeholder="0.00" aria-label="Amount (RM)">
+<div class="chips" id="aCats" role="group" aria-label="Category"></div>
+<label>Date<input name="as_of" type="date"></label>
+<label>Note<input name="note" placeholder="optional"></label>
+<label>Paid with<input name="card" list="cardList" placeholder="optional, e.g. Maybank Visa"><datalist id="cardList"></datalist></label>
+</form></dialog>
+<div id="msg" role="alert" hidden></div>
 <div id="login" hidden><form class="box" id="fLogin">
 <div class="brand">($..$)<span>Your money, counted in ringgit</span></div>
 <label>Email<input name="email" type="email" autocomplete="username" required></label>
@@ -357,7 +387,7 @@ select.cat{max-width:112px}   /* keeps Delete inside the card on a 375px phone *
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 // lay each page out as cards: a new card at every h2, and a leading figure becomes the red balance card
 $$('main section,#dBody').forEach(s=>{let box;[...s.children].forEach(el=>{
-  if(el.matches('h1,.forms,.tiles,.card,#dBody,#dEmpty')||(!box&&el.matches('.month')))return box=null;
+  if(el.matches('h1,.forms,.tiles,.acts,.card,#dBody,#dEmpty')||(!box&&el.matches('.month')))return box=null;
   if(!box||el.matches('h2')){box=document.createElement('div');box.className=el.matches('.fig,.stats')?'card hero':'card';el.before(box)}
   box.append(el)})});
 const nf=(n,d=0)=>Math.abs(n).toLocaleString('en-MY',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -370,7 +400,7 @@ const span=m=>m<12?pl(m,'month'):pl(Math.floor(m/12),'year')+(m%12?' '+pl(m%12,'
 const opts=a=>a.map(t=>`<option>${esc(t)}</option>`).join('');
 const COL={"EPF":"#0B7A75","ASB":"#2F6DB5","Tabung Haji":"#2E8B57","Bank":"#6A4C9C","Fixed deposit":"#9A84C9","Unit trust":"#D98324",
  "Stocks":"#C8443C","PRS":"#55A6A2","Gold":"#B8862B","Crypto":"#3B4A54","Property":"#7A5C3E","Other asset":"#9AA8A6"};
-let S,month=today().slice(0,7),bm=month,pinned=null,skipMode=false;const charts={};
+let S,month=today().slice(0,7),bm=month,pinned=null,skipMode=false,dueMode=false,addKind='out',addCat='',txKind='all';const charts={};
 
 function say(t){const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>m.hidden=true,6000)}
 // ---- storage: everything is one JSON document, kept in this person's row of the Supabase table "kira".
@@ -422,7 +452,7 @@ function line(sel,labels,sets,prefix=''){
 function rHome(){
   const N=Kira.state(DOC),mi=+N.budget.month.slice(5)-1,m=N.bills.months[mi],b=N.budget,f=N.fund,r=N.retire;
   $('#hNw').innerHTML=(N.net_worth<0?'−':'')+'<small>RM</small>'+nf(N.net_worth)+'<small class="after">net worth</small>';
-  $('#hOwn').textContent=rm(N.assets);$('#hOwe').textContent=rm(N.debts);
+  $('#hIn').textContent=rm(b.income);$('#hOut').textContent=rm(b.spent);
   // the pie is what you own, by kind. With nothing owned yet it is what you owe, one slice for each debt
   const own=Object.entries(N.allocation),pal=Object.values(COL);
   const al=(own.length?own:N.accounts.filter(x=>x.debt&&x.amount>0).map(x=>[x.name,x.amount])).sort((x,y)=>y[1]-x[1]);
@@ -436,11 +466,15 @@ function rHome(){
   const due=N.bills.rows.filter(x=>!x.skip[mi]);
   const tile=(to,label,big,cls='')=>`<a class="tile" href="#${to}"><span class="mut">${label}</span><b class="${cls}">${big}</b></a>`;
   $('#hTiles').innerHTML=tile('bills','To pay, '+MON[mi],rm(m.left,2),due.length&&!m.left?'pos':'')
-    +tile('budget','Spent, '+MON[mi],rm(b.spent),b.income&&b.spent>b.income?'neg':'')
+    +(N.due.overdue?tile('bills','Overdue',N.due.overdue,'neg'):'')+(N.due.soon?tile('bills','Due in 7 days',N.due.soon):'')
     +tile('debts','Debts',rm(N.debts))
     +tile('fund','Emergency fund',f.monthly?(f.fund/f.monthly).toFixed(1)+' months':rm(f.fund),f.monthly&&f.fund>=f.target?'pos':'')
     +tile('retire','At '+N.plan.retire_age,rm(r.at_retire),r.runs_out?'neg':'')
     +tile('zakat','Zakat and tax',rm(N.zakat.total+N.tax.tax));
+  // the newest entries, whatever month they fall in
+  $('#hRec').innerHTML=DOC.txns.slice().sort((x,y)=>(x.as_of<y.as_of?1:x.as_of>y.as_of?-1:0)||y.id-x.id).slice(0,5)
+    .map(t=>`<li><div class="row"><span>${esc(t.category)}<div class="mut">${esc([t.note,+t.as_of.slice(8)+' '+MON[+t.as_of.slice(5,7)-1]].filter(Boolean).join(' · '))}</div></span>
+      <b class="${t.kind=='in'?'pos':''}">${t.kind=='in'?'+':''}${rm(t.amount,2)}</b></div></li>`).join('')||'<li class="mut">No entries yet.</li>';
 }
 
 function rOverview(){
@@ -465,6 +499,7 @@ function rOverview(){
 }
 
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const nth=n=>n+(n%10==1&&n!=11?'st':n%10==2&&n!=12?'nd':n%10==3&&n!=13?'rd':'th');
 const step=(ym,k)=>{const[y,m]=ym.split('-').map(Number),n=new Date(y,m-1+k,1);return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')};
 function rBills(){
   const b=S.bills,mi=+bm.slice(5)-1,m=b.months[mi],pm=step(bm,-1),pi=+pm.slice(5)-1;
@@ -473,28 +508,32 @@ function rBills(){
   const cols=[...(pb.months[pi].left>0?[{b:pb,i:pi,ym:pm,now:''}]:[]),{b,i:mi,ym:bm,now:' now'}];
   $('#cMon').textContent=new Date(b.year,mi,1).toLocaleDateString('en-MY',{month:'long',year:'numeric'});
   $('#cTotal').innerHTML='<small>RM</small>'+nf(m.total,2)+`<small class="after">in ${MON[mi]}</small>`;
-  const due=b.rows.filter(r=>!r.skip[mi]),done=due.filter(r=>r.paid[mi]);
+  const due=b.rows.filter(r=>!r.skip[mi]),done=due.filter(r=>r.paid[mi]),cur=bm==today().slice(0,7);
+  // "due 15th", and in the month we are in: overdue, today, or how many days are left when a week or less
+  const when=r=>{const l=S.due.days[r.id];return r.due?'due '+nth(r.due)+(cur&&l<0?' <b class="neg">overdue</b>':cur&&l<=7?(l?' in '+pl(l,'day'):' today'):''):''};
   $('#cLine').textContent=!b.rows.length?'Nothing here yet. Add your loans, bills and takaful below, then tick each one as you pay it.'
-    :`${done.length} of ${due.length} paid, ${rm(m.paid,2)} so far, ${rm(m.left,2)} still to pay.`+(cols.length>1?` ${MON[pi]} still has ${rm(pb.months[pi].left,2)} unpaid.`:'');
-  $('#tBills thead').innerHTML=b.rows.length?`<tr><th>Commitment</th><th class="r">RM</th>${cols.map(c=>`<th class="c${c.now}">${MON[c.i]}</th>`).join('')}</tr>`:'';
+    :`${done.length} of ${due.length} paid, ${rm(m.paid,2)} so far, ${rm(m.left,2)} still to pay.`+(cols.length>1?` ${MON[pi]} still has ${rm(pb.months[pi].left,2)} unpaid.`:'')+(cur&&S.due.overdue?` ${S.due.overdue} overdue.`:'');
+  $('#tBills thead').innerHTML=b.rows.length?`<tr><th>Commitment</th><th class="r">${dueMode?'Due day':'RM'}</th>${cols.map(c=>`<th class="c${c.now}">${MON[c.i]}</th>`).join('')}</tr>`:'';
   const groups=new Map();b.rows.forEach((r,k)=>groups.set(r.grp,[...(groups.get(r.grp)||[]),k]));
   $('#grpList').innerHTML=[...groups.keys()].map(g=>`<option value="${esc(g)}">`).join('');
   const link=r=>/^https?:\/\//.test(r.ref)?`<a href="${esc(r.ref)}" target="_blank" rel="noopener">payment page</a>`:esc(r.ref);
   // a commitment with nothing due in the months shown is left out, except while marking
-  const shown=k=>skipMode||cols.some(c=>!c.b.rows[k].skip[c.i]);
+  const shown=k=>skipMode||dueMode||cols.some(c=>!c.b.rows[k].skip[c.i]);
   $('#tBills tbody').innerHTML=[...groups].map(([g,all])=>{const ks=all.filter(shown);if(!ks.length)return'';
     return `<tr class="grp"><th>${esc(g)} <span class="mut">${rm(ks.reduce((t,k)=>t+(b.rows[k].skip[mi]?0:b.rows[k].amount),0),2)}</span></th><th colspan="${1+cols.length}"></th></tr>`
     +ks.map(k=>{const r=b.rows[k],who=esc([r.name,r.detail].filter(Boolean).join(' '));
-      return `<tr><td>${esc(r.name)}<div class="mut">${[esc(r.detail),link(r),r.ends?'ends '+esc(r.ends):''].filter(Boolean).join(', ')}</div>
+      return `<tr><td>${esc(r.name)}<div class="mut">${[esc(r.detail),link(r),r.ends?'ends '+esc(r.ends):'',when(r)].filter(Boolean).join(', ')}</div>
       <button class="x" data-delbill="${r.id}" aria-label="Delete ${who}">Delete</button></td>
-      <td class="r"><input class="sm" type="number" step="0.01" min="0" value="${r.amount}" data-k="b${r.id}" data-billamt="${r.id}" aria-label="Amount for ${who}"></td>
+      <td class="r">${dueMode?`<input class="sm" type="number" step="1" min="1" max="31" value="${r.due||''}" data-k="d${r.id}" data-billdue="${r.id}" aria-label="Due day of the month for ${who}">`
+        :`<input class="sm" type="number" step="0.01" min="0" value="${r.amount}" data-k="b${r.id}" data-billamt="${r.id}" aria-label="Amount for ${who}">`}</td>
       ${cols.map(c=>{const x=c.b.rows[k],off=x.skip[c.i];
         return `<td class="c${c.now}${off?' off':''}"${off&&!skipMode?' aria-label="No payment needed"':''}>${
           skipMode?`<button type="button" class="sk" data-k="s${r.id}-${c.ym}" data-skip="${r.id}" data-ym="${c.ym}" aria-pressed="${off}" aria-label="${who}: no payment needed in ${MON[c.i]}">${off?'&ndash;':''}</button>`
           :off?'&ndash;':`<input type="checkbox" ${x.paid[c.i]?'checked':''} data-k="p${r.id}-${c.ym}" data-bill="${r.id}" data-ym="${c.ym}" aria-label="${who} paid in ${MON[c.i]}">`}</td>`}).join('')}</tr>`}).join('')}).join('');
-  $('#skipMode').hidden=$('#skipNote').hidden=!b.rows.length;
+  $('#skipMode').hidden=$('#dueMode').hidden=$('#skipNote').hidden=!b.rows.length;
+  $('#dueMode').textContent=dueMode?'Done':'Set due days';
   $('#skipMode').textContent=skipMode?'Done':'Mark months with no payment';
-  $('#skipNote').textContent=skipMode?'Tap a square to mark it as nothing due. Tap again to bring it back.':'Commitments with nothing due are hidden. A dash means nothing is due that month.';
+  $('#skipNote').textContent=dueMode?'Type the day of the month each one is due, 1 to 31. Leave it empty for none.':skipMode?'Tap a square to mark it as nothing due. Tap again to bring it back.':'Commitments with nothing due are hidden. A dash means nothing is due that month.';
   const yr=k=>nf(b.months.reduce((t,x)=>t+x[k],0),2),past=i=>`${b.year}-${String(i+1).padStart(2,'0')}`<=today().slice(0,7);
   $('#tMon tbody').innerHTML=b.months.map((x,i)=>`<tr${i==mi?' class="cur"':''}><td>${MON[i]}</td><td class="r">${nf(x.total,2)}</td><td class="r">${nf(x.paid,2)}</td>
     <td class="r${past(i)&&x.left?' neg':''}">${nf(x.left,2)}</td></tr>`).join('')
@@ -502,23 +541,57 @@ function rBills(){
 }
 
 function rBudget(){
-  const b=S.budget,left=b.income-b.spent;
-  $('#bMonth').value=b.month;$('#bIn').textContent=rm(b.income);$('#bOut').textContent=rm(b.spent);
-  $('#bLeft').textContent=rm(left);$('#bLeft').classList.toggle('neg',left<0);
+  const b=S.budget,p=S.pace,has=p.spent||p.last[p.last.length-1];
+  $$('.mon').forEach(e=>e.value=b.month);
   $('#bCats').innerHTML=b.cats.map(c=>{const over=c.budget&&c.spent>c.budget;
     return `<li><div class="row"><span>${esc(c.category)}</span><span class="${over?'neg':''}">${rm(c.spent)}${c.budget?' of '+rm(c.budget):''}</span></div>
       ${c.budget?`<div class="bar"><i class="${over?'over':''}" style="width:${Math.min(100,c.spent/c.budget*100)}%"></i></div>`:''}</li>`}).join('')
-    ||'<li class="mut">Nothing spent this month yet. Add what you spend below, or set a limit for a category.</li>';
+    ||'<li class="mut">Nothing spent this month yet. Set a limit for a category below.</li>';
+  // pace: what was spent by this day, beside the same day last month
+  $('#paceWrap').hidden=!has;
+  $('#bPace').innerHTML=!has||!p.day?'Nothing spent yet.'
+    :`<b class="${p.spent>p.last_by_day?'neg':p.last_by_day?'pos':''}">${rm(p.spent)}</b> by day ${p.day}. Last month by then: ${rm(p.last_by_day)}.`;
+  if(has)line('#cPace',Array.from({length:Math.max(p.days,p.last.length)},(_,i)=>i+1),
+    [{label:'This month',data:p.now,borderColor:css('--ink'),backgroundColor:css('--wash'),fill:true},
+     {label:'Last month',data:p.last,borderColor:'#8E8E93',borderDash:[5,4]}],'Day ');
+}
+
+function rTx(){
+  const b=S.budget,net=b.income-b.spent,q=$('#txQ').value.trim().toLowerCase();
+  $('#bIn').textContent=rm(b.income);$('#bOut').textContent=rm(b.spent);
+  $('#bLeft').textContent=rm(net);$('#bLeft').classList.toggle('neg',net<0);
+  const sp=b.cats.filter(c=>c.spent>0),pal=Object.values(COL),col=sp.map((_,i)=>pal[i%pal.length]);
+  $('#donutWrap').hidden=!sp.length;
+  $('#txLegend').innerHTML=sp.map((c,i)=>`<li><i style="background:${col[i]}"></i>${esc(c.category)}<b>${rm(c.spent)}</b><span>${Math.round(c.spent/b.spent*100)}%</span></li>`).join('')
+    ||'<li class="mut">Nothing spent this month yet.</li>';
+  if(sp.length&&window.Chart){charts['#cDonut']?.destroy();
+    charts['#cDonut']=new Chart($('#cDonut'),{type:'doughnut',data:{labels:sp.map(c=>c.category),datasets:[{data:sp.map(c=>c.spent),backgroundColor:col,borderColor:css('--panel'),borderWidth:2}]},
+      options:{animation:false,maintainAspectRatio:false,cutout:'66%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>rm(c.parsed)}}}}})}
   $('#bCards').textContent=b.cards.length?'Paid with: '+b.cards.map(c=>`${c.card} ${rm(c.spent,2)}`).join(', ')+'.':'';
   $('#cardList').innerHTML=[...new Set(DOC.txns.map(t=>t.card).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('');
-  // the category is a picker: changing it also teaches the next captured payment from that shop
+  $$('#txKind button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.txk==txKind));
+  // the category is a picker: changing it also teaches the next captured or typed payment with that note
   const cat=t=>S[t.kind=='in'?'income_cats':'expense_cats'].map(c=>`<option${c==t.category?' selected':''}>${esc(c)}</option>`).join('');
-  $('#tTx tbody').innerHTML=b.txns.map(t=>`<tr><td class="mut">${t.as_of.slice(8)}</td><td><select class="cat" data-k="c${t.id}" data-txcat="${t.id}" aria-label="Category for ${esc(t.note||'this entry')}">${cat(t)}</select>
+  const row=t=>`<tr><td><select class="cat" data-k="c${t.id}" data-txcat="${t.id}" aria-label="Category for ${esc(t.note||'this entry')}">${cat(t)}</select>
     <div class="mut">${esc([t.note,t.card].filter(Boolean).join(' · '))}</div></td>
     <td class="r ${t.kind=='in'?'pos':''}">${t.kind=='in'?'+':''}${rm(t.amount,2)}</td>
-    <td class="r"><button class="x" data-deltx="${t.id}" aria-label="Delete entry">Delete</button></td></tr>`).join('')
-    ||'<tr><td class="mut">No entries this month.</td></tr>';
+    <td class="r"><button class="x" data-deltx="${t.id}" aria-label="Delete entry">Delete</button></td></tr>`;
+  // one heading for each day, with what that day came to
+  const days=new Map();
+  b.txns.filter(t=>(txKind=='all'||t.kind==txKind)&&(!q||[t.category,t.note,t.card].join(' ').toLowerCase().includes(q)))
+    .forEach(t=>days.set(t.as_of,[...(days.get(t.as_of)||[]),t]));
+  $('#tTx tbody').innerHTML=[...days].map(([d,ts])=>`<tr class="grp"><th>${new Date(d+'T00:00').toLocaleDateString('en-MY',{weekday:'short',day:'numeric',month:'short'})}</th>
+    <th class="r" colspan="2">${rm(ts.reduce((n,t)=>n+(t.kind=='in'?t.amount:-t.amount),0),2)}</th></tr>`+ts.map(row).join('')).join('')
+    ||`<tr><td class="mut">${b.txns.length?'Nothing matches.':'No entries this month.'}</td></tr>`;
 }
+
+// the add sheet: Expense or Income, then amount, category and the details
+function openAdd(kind,keep){
+  const cats=S[kind=='in'?'income_cats':'expense_cats'];addKind=kind;addCat=cats[0];
+  $('#addT').textContent=kind=='in'?'Add income':'Add expense';
+  $$('#fTx [data-kind]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.kind==kind));
+  $('#aCats').innerHTML=cats.map((c,i)=>`<button type="button" class="ghost" data-cat="${esc(c)}" aria-pressed="${!i}">${esc(c)}</button>`).join('');
+  if(!keep){$('#fTx').reset();$('#fTx [name=as_of]').value=today();$('#add').showModal();$('#aAmt').focus()}}
 
 function rDebts(){
   const d=S.debt,l=S.accounts.filter(x=>x.debt&&x.amount>0);
@@ -587,7 +660,7 @@ function rZakat(){
 function render(){
   const a=document.activeElement,k=a?.dataset?.k,v=a?.value;
   $$('[data-plan]').forEach(e=>{if(e!==a){const x=S.plan[e.dataset.plan];e.value=x==null||(e.dataset.blank!=null&&!x)?'':x}});
-  rHome();rOverview();rBills();rBudget();rDebts();rFund();rRetire();rZakat();
+  rHome();rOverview();rBills();rBudget();rTx();rDebts();rFund();rRetire();rZakat();
   if(k){const e=$(`[data-k="${k}"]`);if(e){e.focus();e.value=v}}   // table rows were rebuilt: keep the cursor where it was
 }
 function show(){
@@ -595,7 +668,6 @@ function show(){
   $$('main>section').forEach(s=>s.hidden=s.id!==t);
   $$('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+t?'page':'false'));
   if(S)render();window.scrollTo(0,0)}
-function txCats(){$('#fTx [name=category]').innerHTML=opts(S[$('#fTx [name=kind]').value=='in'?'income_cats':'expense_cats'])}
 function form(sel,url){$(sel).onsubmit=async e=>{e.preventDefault();
   const f=Object.fromEntries(new FormData(e.target));for(const k in f)if(f[k]==='')delete f[k];
   await api('POST',url,f);e.target.querySelectorAll('input:not([type=date])').forEach(i=>i.value='');load()}}
@@ -607,15 +679,18 @@ document.addEventListener('change',async e=>{const t=e.target,d=t.dataset;
   else if(d.ym){await api('POST','/api/paid',{bill_id:+d.bill,ym:d.ym,paid:t.checked}).catch(()=>{});load()}
   else if(d.txcat){await api('POST','/api/txn/'+d.txcat,{category:t.value}).catch(()=>{});load()}
   else if(d.billamt){await api('POST','/api/bill/'+d.billamt,{amount:+t.value}).catch(()=>{});load()}
-  else if(t.id=='bMonth'&&t.value){month=t.value;load()}
-  else if(t.name=='kind')txCats()});
+  else if(d.billdue){await api('POST','/api/bill/'+d.billdue,{due:+t.value}).catch(()=>{});load()}
+  else if(t.classList.contains('mon')&&t.value){month=t.value;load()}});
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(d.del){if(confirm('Delete this account and every balance recorded for it?')){await api('DELETE','/api/account/'+d.del);load()}}
   else if(d.copy){const i=$('#'+d.copy);
     try{await navigator.clipboard.writeText(i.value);say('Copied. Paste it in Shortcuts.')}catch{i.select();say('Could not copy. Press and hold the box, then tap Copy.')}}
-  else if(d.quick){const q=$('#qAmt'),v=+q.value;
-    if(!(v>=0.01)){say('Type the amount first.');return q.focus()}
-    await api('POST','/api/txn',{kind:'out',category:d.quick,amount:v,as_of:today()});q.value='';load();say(`${rm(v,2)} added to ${d.quick}.`)}
+  else if(d.add)openAdd(d.add)
+  else if(d.kind)openAdd(d.kind,true)
+  else if(d.cat){addCat=d.cat;$$('#aCats button').forEach(x=>x.setAttribute('aria-pressed',x===t))}
+  else if(d.close!=null)$('#add').close()
+  else if(d.txk){txKind=d.txk;rTx()}
+  else if(t.id=='dueMode'){dueMode=!dueMode;render()}
   else if(d.deltx){await api('DELETE','/api/txn/'+d.deltx);load()}
   else if(d.delbill){if(confirm('Delete this commitment and all its paid ticks?')){await api('DELETE','/api/bill/'+d.delbill);load()}}
   else if(d.skip){await api('POST','/api/skip',{bill_id:+d.skip,ym:d.ym,skip:t.getAttribute('aria-pressed')!='true'}).catch(()=>{});load()}
@@ -628,7 +703,15 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
     a.href=URL.createObjectURL(new Blob([JSON.stringify(DOC,null,1)],{type:'application/json'}));a.click();URL.revokeObjectURL(a.href)}
   else if(t.id=='capMake'){if($('#capBox').hidden||confirm('Make a new key? The Shortcut on your iPhone stops working until you paste the new key into it.'))await capKey(true)}
   else if(t.id=='pin'){pinned=pinned?null:Object.fromEntries(S.retire.rows.map(r=>[r.age,r.balance]));render()}});
-form('#fAcc','/api/account');form('#fBal','/api/balance');form('#fTx','/api/txn');form('#fBud','/api/budget');form('#fBill','/api/bill');
+form('#fAcc','/api/account');form('#fBal','/api/balance');form('#fBud','/api/budget');form('#fBill','/api/bill');
+$('#fTx').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
+  $('#add').close();   // closed first: a message shown under an open sheet cannot be seen
+  await api('POST','/api/txn',{...f,kind:addKind,category:addCat});load();say(`${rm(+f.amount,2)} added to ${addCat}.`)};
+// type to add: "nasi lemak 5 pakai tng" becomes RM 5.00, Makan, paid with TnG
+$('#fRead').onsubmit=async e=>{e.preventDefault();const i=e.target.line,r=Kira.readLine(DOC,i.value);
+  if(!r.amount)return say('Add the amount too, like: nasi lemak 5.');
+  await api('POST','/api/txn',{kind:'out',...r,as_of:today()});i.value='';load();say(`${rm(r.amount,2)} added to ${r.category}.`)};
+$('#txQ').oninput=()=>rTx();
 
 $('#upFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   let d;try{d=Kira.fromFile(JSON.parse(await f.text()))}catch{return say('That file is not a copy of ($..$).')}
@@ -651,7 +734,7 @@ async function pull(){
   if(!data?.length)return;   // nothing waiting, or capture.sql has not been run yet
   await api('POST','/api/inbox',{rows:data.map(r=>({...r,as_of:new Date(r.at).toLocaleDateString('en-CA')}))});
   await sb.from('kira_inbox').delete().in('id',data.map(r=>r.id));
-  load();say(`${pl(data.length,'payment')} from your iPhone added to Budget.`)}
+  load();say(`${pl(data.length,'payment')} from your iPhone added to Transactions.`)}
 // the capture key is what the Shortcut sends instead of a sign-in; it can add a payment and nothing else
 let UID=null;
 async function capKey(make){
@@ -661,7 +744,7 @@ async function capKey(make){
   $('#capBox').hidden=!data;
   $('#capMake').textContent=data?'Make a new key':'Make a capture key';
   $('#capNote').textContent=error?'Auto-capture is not set up yet. Run capture.sql in your Supabase project first.'
-    :data?'Keep the key private. Whoever holds it can add payments to your Budget, and nothing else.':'';
+    :data?'Keep the key private. Whoever holds it can add payments to your Transactions, and nothing else.':'';
   if(data){$('#capUrl').value=SUPABASE_URL+'/rest/v1/rpc/kira_capture?apikey='+SUPABASE_KEY;$('#capTok').value=data.token}}
 
 // live sync: Supabase tells every open device when this person's row changes, and each one reloads it
@@ -688,8 +771,7 @@ async function start(){
   capKey().catch(()=>{});pull().catch(()=>{});
   const og=(l,a)=>`<optgroup label="${l}">${opts(a)}</optgroup>`;
   $('#fAcc [name=type]').innerHTML=og('I own',S.asset_types)+og('I owe',S.debt_types);
-  $('#fBud [name=category]').innerHTML=opts(S.expense_cats);txCats();
-  $('#qCats').innerHTML=S.expense_cats.map(c=>`<button type="button" class="ghost" data-quick="${esc(c)}">${esc(c)}</button>`).join('');
+  $('#fBud [name=category]').innerHTML=opts(S.expense_cats);
   $$('input[type=date]').forEach(e=>e.value=today())}
 
 if(window.Chart){Chart.defaults.font.family='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';}

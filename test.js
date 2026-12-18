@@ -104,4 +104,36 @@ assert.throws(() => K.apply(doc, "POST", "/api/balance", { account_id: 999, amou
 assert.throws(() => K.fromFile({ v: 2 }), /not a copy/);
 eq(K.fromFile(JSON.parse(JSON.stringify(doc))).next, doc.next);
 
-console.log("test ok: net worth, budget, emergency fund, debts, retirement, zakat, tax, commitments, files");
+// type to add: amount, category by keyword, paid-with, and a note typed before keeps its category
+const t = K.emptyDoc();
+eq(K.readLine(t, "Nasi lemak 5 pakai TnG"), { amount: 5, category: "Makan", note: "Nasi lemak", card: "TnG" });
+eq(K.readLine(t, "Grab to KLCC 15"), { amount: 15, category: "Transport", note: "Grab to KLCC", card: "" });
+eq(K.readLine(t, "7 eleven rm12,50"), { amount: 12.5, category: "Others", note: "7 eleven", card: "" });   // RM wins over 7
+eq(K.readLine(t, "petrol ron95 1,200.50").amount, 1200.5);                                       // ron95 is not an amount
+eq(K.readLine(t, "kedai runcit").amount, 0);
+K.addTxn(t, "out", "Groceries", 12.5, "2026-03-30", "7 Eleven", "tng ewallet");
+eq(K.readLine(t, "7 eleven 3 pakai TNG eWallet"), { amount: 3, category: "Groceries", note: "7 eleven", card: "tng ewallet" });
+
+// spending pace: running totals, this month stops at today, beside the whole month before
+K.addTxn(t, "out", "Makan", 10, "2026-04-02");
+K.addTxn(t, "out", "Makan", 5, "2026-04-10");
+K.addTxn(t, "out", "Makan", 99, "2026-04-20");                     // after "today", not counted yet
+const pc = K.pace(t, "2026-04", day);
+eq([pc.days, pc.day, pc.spent, pc.now.slice(0, 3), pc.last.length, pc.last_by_day], [30, 10, 15, [0, 10, 10], 31, 0]);
+eq(K.pace(t, "2026-03", day).spent, 12.5);                         // a finished month runs to its end
+eq(K.pace(t, "2026-05", day).now, []);
+
+// due days: overdue, due within a week (next month's first days too), a tick or a skip clears it
+const w = K.addBill(t, "Loan", "Car", 500, "", "", "", 5), x = K.addBill(t, "Utility", "TNB", 80, "", "", "", "15");
+const yb = K.addBill(t, "Utility", "Air", 20);
+eq(K.dueStatus(t, day), { overdue: 1, soon: 1, days: { [w]: -5, [x]: 5 } });
+K.setPaid(t, w, "2026-04", true);
+K.apply(t, "POST", "/api/bill/" + yb, { due: 31 });
+eq(K.dueStatus(t, day), { overdue: 0, soon: 1, days: { [x]: 5, [yb]: 20 } });    // the 31st means 30 April
+eq(K.dueStatus(t, "2026-04-29"), { overdue: 1, soon: 2, days: { [x]: -14, [yb]: 1 } });   // Car is due 5 May
+K.apply(t, "POST", "/api/bill/" + yb, { amount: 25 });
+K.apply(t, "POST", "/api/bill/" + x, { due: 0 });
+eq([t.bills[2].amount, t.bills[2].due, "due" in t.bills[1]], [25, 31, false]);
+assert.throws(() => K.addBill(t, "x", "y", 1, "", "", "", 32), /out of range/);
+
+console.log("test ok: net worth, budget, emergency fund, debts, retirement, zakat, tax, commitments, type to add, pace, due days, files");
