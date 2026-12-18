@@ -8,6 +8,7 @@
   const ASSET_TYPES = ["EPF", "ASB", "Tabung Haji", "Bank", "Fixed deposit", "Unit trust", "Stocks", "PRS",
     "Gold", "Crypto", "Property", "Other asset"];
   const DEBT_TYPES = ["Home loan", "Car loan", "Personal loan", "Credit card", "PTPTN", "Other debt"];
+  const CARD_TYPES = ["Credit card", "Debit card", "E-wallet", "Cash"];
   const TYPES = ASSET_TYPES.concat(DEBT_TYPES);
   const LIABILITIES = new Set(DEBT_TYPES);
   const NOT_INVESTED = new Set(["Bank", "Property", "Other asset"]);   // left out of the retirement starting figure
@@ -78,17 +79,17 @@
   }
 
   function emptyDoc() {
-    return { v: 1, next: 1, accounts: [], balances: [], txns: [], budgets: {}, bills: [], paid: {}, skip: {}, plan: {} };
+    return { v: 1, next: 1, accounts: [], balances: [], txns: [], budgets: {}, bills: [], cards: [], paid: {}, skip: {}, plan: {} };
   }
 
   /** Check a loaded file or stored document has Kira's shape; returns it with the id counter made safe. */
   function fromFile(d) {
     const lists = ["accounts", "balances", "txns", "bills"];
-    if (!d || d.v !== 1 || lists.some(k => !Array.isArray(d[k]))
+    if (!d || d.v !== 1 || lists.some(k => !Array.isArray(d[k])) || (d.cards && !Array.isArray(d.cards))
       || [d.budgets, d.paid, d.plan].some(o => !o || typeof o !== "object" || Array.isArray(o))) {
       throw new Error("That file is not a copy of ($..$).");
     }
-    const ids = lists.flatMap(k => d[k].map(x => intId(x.id)));
+    const ids = [...lists, "cards"].flatMap(k => (d[k] || []).map(x => intId(x.id)));   // older copies have no cards
     return { ...emptyDoc(), ...d, next: Math.max(intId(d.next || 1), ...ids.map(i => i + 1)) };
   }
 
@@ -127,6 +128,25 @@
     const id = intId(accountId);
     doc.accounts = doc.accounts.filter(a => a.id !== id);
     doc.balances = doc.balances.filter(b => b.account_id !== id);
+  }
+
+  /** A saved card: what you pay with. An entry is tied to it by name, so the name typed on an entry,
+   *  or sent by the phone, only has to match it (capitals do not matter). limit is optional. */
+  function addCard(doc, name, type, limit) {
+    name = clean(name);
+    if (!name) throw new Error("Give the card a name.");
+    doc.cards = doc.cards || [];
+    if (doc.cards.some(c => c.name.toLowerCase() === name.toLowerCase())) throw new Error("That card is already saved.");
+    const c = { id: doc.next++, name, type: CARD_TYPES.includes(type) ? type : CARD_TYPES[0] };
+    if (limit) c.limit = num(limit, 0);
+    doc.cards.push(c);
+    return c.id;
+  }
+
+  /** Entries paid with the card keep its name. */
+  function deleteCard(doc, cardId) {
+    const id = intId(cardId);
+    doc.cards = (doc.cards || []).filter(c => c.id !== id);
   }
 
   /** card = the card or account it was paid with; src = the phone-capture row it came from. Both optional. */
@@ -193,7 +213,8 @@
     const pay = /(?:^|\s)(?:pakai|guna|via|using|paid with)\s+(.+)$/i.exec(s);
     if (pay) {
       card = pay[1].trim();
-      card = doc.txns.map(t => t.card).find(c => c && c.toLowerCase() === card.toLowerCase()) || card;
+      card = [...(doc.cards || []).map(c => c.name), ...doc.txns.map(t => t.card)]
+        .find(c => c && c.toLowerCase() === card.toLowerCase()) || card;
       s = s.slice(0, pay.index).trim();
     }
     const key = s.toLowerCase();
@@ -361,18 +382,23 @@
       .sort((a, b) => cmp(b.as_of, a.as_of) || b.id - a.id)
       .map(t => ({ id: t.id, as_of: t.as_of, kind: t.kind, category: t.category, amount: t.amount, note: t.note,
         card: t.card || "" }));
-    const spent = {}, byCard = {};
+    const spent = {}, byCard = {}, saved = doc.cards || [];
     for (const t of txns) {
       if (t.kind !== "out") continue;
       spent[t.category] = r2((spent[t.category] || 0) + t.amount);
-      if (t.card) byCard[t.card] = r2((byCard[t.card] || 0) + t.amount);
+      if (!t.card) continue;
+      const k = (saved.find(c => c.name.toLowerCase() === t.card.toLowerCase()) || { name: t.card }).name;
+      byCard[k] = r2((byCard[k] || 0) + t.amount);
     }
     const limits = doc.budgets;
     const cats = [...new Set([...Object.keys(spent), ...Object.keys(limits)])]
       .sort((a, b) => (spent[b] || 0) - (spent[a] || 0) || cmp(a, b))
       .map(c => ({ category: c, spent: spent[c] || 0, budget: limits[c] || 0 }));
     return { month: ym, txns, cats,
-      cards: Object.entries(byCard).sort((a, b) => b[1] - a[1]).map(([card, spent]) => ({ card, spent })),
+      // saved cards first, each with its month's spending, then names that only appear on entries
+      cards: [...saved.map(c => ({ id: c.id, card: c.name, type: c.type, limit: c.limit || 0, spent: byCard[c.name] || 0 })),
+        ...Object.entries(byCard).filter(([n]) => !saved.some(c => c.name === n))
+          .sort((a, b) => b[1] - a[1]).map(([card, spent]) => ({ card, spent }))],
       income: r2(sum(txns.filter(t => t.kind === "in").map(t => t.amount))),
       spent: r2(sum(Object.values(spent))) };
   }
@@ -538,7 +564,7 @@
       monthly_now: r2(plan.salary * (plan.epf_employee + plan.epf_employer) / 100 + plan.other_monthly) });
     return { accounts, net_worth: r2(assets - debts), assets, debts, allocation: alloc,
       history: netWorthHistory(doc), asset_types: ASSET_TYPES, debt_types: DEBT_TYPES,
-      expense_cats: EXPENSE_CATS, income_cats: INCOME_CATS,
+      expense_cats: EXPENSE_CATS, income_cats: INCOME_CATS, card_types: CARD_TYPES,
       budget: monthSummary(doc, month), pace: pace(doc, month, td), bills: bills(doc, year), due: dueStatus(doc, td),
       debt: { base, plan: payoff(loans, plan.debt_extra) },
       zakat: zk, tax, year_pay: yearPay,
@@ -559,6 +585,7 @@
       else if (path === "/api/balance") addBalance(doc, b.account_id, b.amount, b.as_of);
       else if (path === "/api/txn") addTxn(doc, b.kind, b.category, b.amount, b.as_of, b.note, b.card);
       else if (path.startsWith("/api/txn/")) setTxnCat(doc, id(), b.category);
+      else if (path === "/api/card") addCard(doc, b.name, b.type, b.limit);
       else if (path === "/api/inbox") takeIn(doc, b.rows);
       else if (path === "/api/budget") setBudget(doc, b.category, b.amount);
       else if (path === "/api/plan") setPlan(doc, b);
@@ -568,14 +595,14 @@
       else if (path === "/api/skip") setSkip(doc, b.bill_id, b.ym, b.skip);
       else throw new Error("not found");
     } else if (method === "DELETE") {
-      const drop = { account: deleteAccount, txn: deleteTxn, bill: deleteBill }[path.split("/")[2]];
+      const drop = { account: deleteAccount, txn: deleteTxn, bill: deleteBill, card: deleteCard }[path.split("/")[2]];
       if (!drop) throw new Error("not found");
       drop(doc, id());
     } else throw new Error("not found");
   }
 
   const Kira = { ASSET_TYPES, DEBT_TYPES, EXPENSE_CATS, INCOME_CATS, EPF_TARGETS, PLAN_DEFAULTS,
-    today, num, iso, emptyDoc, fromFile, addAccount, updateAccount, addBalance, deleteAccount, addTxn,
+    today, num, iso, emptyDoc, fromFile, addAccount, updateAccount, addBalance, deleteAccount, addCard, deleteCard, addTxn,
     setTxnCat, takeIn, readLine, deleteTxn, setBudget, addBill, updateBill, deleteBill, setPaid, setSkip, bills, dueStatus, getPlan, setPlan,
     latestBalances, netWorthHistory, monthSummary, pace, avgMonthlySpend, payoff, project, zakat, taxOn,
     incomeTax, state, apply };

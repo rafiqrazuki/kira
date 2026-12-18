@@ -136,4 +136,23 @@ K.apply(t, "POST", "/api/bill/" + x, { due: 0 });
 eq([t.bills[2].amount, t.bills[2].due, "due" in t.bills[1]], [25, 31, false]);
 assert.throws(() => K.addBill(t, "x", "y", 1, "", "", "", 32), /out of range/);
 
-console.log("test ok: net worth, budget, emergency fund, debts, retirement, zakat, tax, commitments, type to add, pace, due days, files");
+// cards: a saved card collects entries by name whatever the capitals, shows with nothing spent, and can go
+const kd = K.emptyDoc();
+K.apply(kd, "POST", "/api/card", { name: " Maybank Visa ", type: "Credit card", limit: "5000" });
+const tng = K.addCard(kd, "TnG", "E-wallet");
+assert.throws(() => K.addCard(kd, "maybank visa"), /already saved/);
+assert.throws(() => K.addCard(kd, " "), /name/);
+K.addTxn(kd, "out", "Makan", 40, "2026-03-05", "", "MAYBANK VISA");
+K.addTxn(kd, "out", "Makan", 10, "2026-03-06", "", "Maybank Visa");
+K.addTxn(kd, "out", "Makan", 7, "2026-03-06", "", "Cash");
+eq(K.monthSummary(kd, "2026-03").cards, [
+  { id: 1, card: "Maybank Visa", type: "Credit card", limit: 5000, spent: 50 },
+  { id: tng, card: "TnG", type: "E-wallet", limit: 0, spent: 0 }, { card: "Cash", spent: 7 }]);
+eq(K.readLine(kd, "kopi 3 pakai tng").card, "TnG");                 // a saved card gives its spelling
+K.apply(kd, "DELETE", "/api/card/" + tng);
+eq([kd.cards.length, kd.txns.length], [1, 3]);
+const older = JSON.parse(JSON.stringify(kd)); delete older.cards;       // a copy saved before cards existed
+eq(K.fromFile(older).cards, []);
+eq(K.fromFile(JSON.parse(JSON.stringify(kd))).next, kd.next);
+
+console.log("test ok: net worth, budget, emergency fund, debts, retirement, zakat, tax, commitments, type to add, pace, due days, cards, files");

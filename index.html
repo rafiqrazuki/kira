@@ -77,6 +77,8 @@ select.cat{width:100%;max-width:220px;padding:6px 8px;border-radius:9px}
 dialog{border:0;border-radius:24px;padding:18px;background:var(--panel);color:var(--ink);width:min(520px,100%);max-height:92vh}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 #fTx{display:grid;gap:12px}#fTx .chips,#fTx .seg{margin:0}#fTx .row{align-items:center}
+.cats .row.mut{font-size:13px;margin-top:6px}summary{cursor:pointer;font-weight:600;padding:12px 0 0}
+#fCard{display:grid;gap:12px;margin-top:14px}#fCard button{justify-self:start}#aCards:empty{display:none}
 .row h2{margin:0 0 12px}#txQ{margin:0 0 4px}#donutWrap{height:200px;margin-bottom:14px}
 .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:12px 0 0}.chips button{padding:14px 8px;border-radius:14px;font-size:14px}
 input[type=checkbox]{width:auto;accent-color:var(--ok);margin-right:8px}
@@ -230,7 +232,14 @@ dialog{margin:auto auto 0;max-width:100%;border-radius:24px 24px 0 0;padding-bot
 <h2>Where it went</h2>
 <div class="chart" id="donutWrap"><canvas id="cDonut" role="img" aria-label="Share of spending in each category"></canvas></div>
 <ul class="legend" id="txLegend"></ul>
-<p class="mut" id="bCards" style="margin-top:12px"></p>
+<h2>Cards</h2>
+<ul class="cats" id="bCards"></ul>
+<details><summary>Add a card</summary>
+<form id="fCard">
+<label>Name<input name="name" required placeholder="e.g. Maybank Visa"></label>
+<label>Type<select name="type"></select></label>
+<label>Limit (RM)<input name="limit" type="number" step="1" min="0" placeholder="optional"></label>
+<button>Save card</button></form></details>
 <h2>Entries</h2>
 <div class="seg" id="txKind" role="group" aria-label="Show"><button type="button" data-txk="all">All</button><button type="button" data-txk="out">Expenses</button><button type="button" data-txk="in">Income</button></div>
 <input id="txQ" type="search" placeholder="Search" aria-label="Search entries">
@@ -376,6 +385,7 @@ dialog{margin:auto auto 0;max-width:100%;border-radius:24px 24px 0 0;padding-bot
 <label>Date<input name="as_of" type="date"></label>
 <label>Note<input name="note" placeholder="optional"></label>
 <label>Paid with<input name="card" list="cardList" placeholder="optional, e.g. Maybank Visa"><datalist id="cardList"></datalist></label>
+<div class="chips" id="aCards" role="group" aria-label="Saved cards"></div>
 </form></dialog>
 <div id="msg" role="alert" hidden></div>
 <div id="login" hidden><form class="box" id="fLogin">
@@ -567,8 +577,13 @@ function rTx(){
   if(sp.length&&window.Chart){charts['#cDonut']?.destroy();
     charts['#cDonut']=new Chart($('#cDonut'),{type:'doughnut',data:{labels:sp.map(c=>c.category),datasets:[{data:sp.map(c=>c.spent),backgroundColor:col,borderColor:css('--panel'),borderWidth:2}]},
       options:{animation:false,maintainAspectRatio:false,cutout:'66%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>rm(c.parsed)}}}}})}
-  $('#bCards').textContent=b.cards.length?'Paid with: '+b.cards.map(c=>`${c.card} ${rm(c.spent,2)}`).join(', ')+'.':'';
-  $('#cardList').innerHTML=[...new Set(DOC.txns.map(t=>t.card).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('');
+  // saved cards with what each took this month, then names that only appear on entries
+  $('#bCards').innerHTML=b.cards.map(c=>{const over=c.limit&&c.spent>c.limit;
+    return `<li><div class="row"><span>${esc(c.card)}</span><span class="${over?'neg':''}">${rm(c.spent,2)}${c.limit?' of '+rm(c.limit):''}</span></div>
+      ${c.limit?`<div class="bar"><i class="${over?'over':''}" style="width:${Math.min(100,c.spent/c.limit*100)}%"></i></div>`:''}
+      <div class="row mut"><span>${c.id?esc(c.type):'Not a saved card'}</span>${c.id?`<button class="x" data-delcard="${c.id}" aria-label="Delete ${esc(c.card)}">Delete</button>`:''}</div></li>`}).join('')
+    ||'<li class="mut">No cards yet. Add the ones you pay with.</li>';
+  $('#cardList').innerHTML=[...new Set([...DOC.cards.map(c=>c.name),...DOC.txns.map(t=>t.card)].filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('');
   $$('#txKind button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.txk==txKind));
   // the category is a picker: changing it also teaches the next captured or typed payment with that note
   const cat=t=>S[t.kind=='in'?'income_cats':'expense_cats'].map(c=>`<option${c==t.category?' selected':''}>${esc(c)}</option>`).join('');
@@ -591,7 +606,12 @@ function openAdd(kind,keep){
   $('#addT').textContent=kind=='in'?'Add income':'Add expense';
   $$('#fTx [data-kind]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.kind==kind));
   $('#aCats').innerHTML=cats.map((c,i)=>`<button type="button" class="ghost" data-cat="${esc(c)}" aria-pressed="${!i}">${esc(c)}</button>`).join('');
-  if(!keep){$('#fTx').reset();$('#fTx [name=as_of]').value=today();$('#add').showModal();$('#aAmt').focus()}}
+  $('#aCards').innerHTML=DOC.cards.map(c=>`<button type="button" class="ghost" data-paid="${esc(c.name)}">${esc(c.name)}</button>`).join('');
+  if(!keep){$('#fTx').reset();$('#fTx [name=as_of]').value=today();$('#add').showModal();$('#aAmt').focus()}
+  paidChips()}
+// a saved card's chip is lit while the Paid with box holds its name
+function paidChips(){const v=$('#fTx [name=card]').value.trim().toLowerCase();
+  $$('#aCards button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.paid.toLowerCase()==v))}
 
 function rDebts(){
   const d=S.debt,l=S.accounts.filter(x=>x.debt&&x.amount>0);
@@ -688,6 +708,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   else if(d.add)openAdd(d.add)
   else if(d.kind)openAdd(d.kind,true)
   else if(d.cat){addCat=d.cat;$$('#aCats button').forEach(x=>x.setAttribute('aria-pressed',x===t))}
+  else if(d.paid){const i=$('#fTx [name=card]');i.value=t.getAttribute('aria-pressed')=='true'?'':d.paid;paidChips()}
+  else if(d.delcard){if(confirm('Delete this card? Entries paid with it stay.')){await api('DELETE','/api/card/'+d.delcard);load()}}
   else if(d.close!=null)$('#add').close()
   else if(d.txk){txKind=d.txk;rTx()}
   else if(t.id=='dueMode'){dueMode=!dueMode;render()}
@@ -703,7 +725,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
     a.href=URL.createObjectURL(new Blob([JSON.stringify(DOC,null,1)],{type:'application/json'}));a.click();URL.revokeObjectURL(a.href)}
   else if(t.id=='capMake'){if($('#capBox').hidden||confirm('Make a new key? The Shortcut on your iPhone stops working until you paste the new key into it.'))await capKey(true)}
   else if(t.id=='pin'){pinned=pinned?null:Object.fromEntries(S.retire.rows.map(r=>[r.age,r.balance]));render()}});
-form('#fAcc','/api/account');form('#fBal','/api/balance');form('#fBud','/api/budget');form('#fBill','/api/bill');
+form('#fAcc','/api/account');form('#fBal','/api/balance');form('#fBud','/api/budget');form('#fBill','/api/bill');form('#fCard','/api/card');
+$('#fTx [name=card]').oninput=paidChips;
 $('#fTx').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
   $('#add').close();   // closed first: a message shown under an open sheet cannot be seen
   await api('POST','/api/txn',{...f,kind:addKind,category:addCat});load();say(`${rm(+f.amount,2)} added to ${addCat}.`)};
@@ -771,7 +794,7 @@ async function start(){
   capKey().catch(()=>{});pull().catch(()=>{});
   const og=(l,a)=>`<optgroup label="${l}">${opts(a)}</optgroup>`;
   $('#fAcc [name=type]').innerHTML=og('I own',S.asset_types)+og('I owe',S.debt_types);
-  $('#fBud [name=category]').innerHTML=opts(S.expense_cats);
+  $('#fBud [name=category]').innerHTML=opts(S.expense_cats);$('#fCard [name=type]').innerHTML=opts(S.card_types);
   $$('input[type=date]').forEach(e=>e.value=today())}
 
 if(window.Chart){Chart.defaults.font.family='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';}
